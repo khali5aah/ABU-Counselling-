@@ -208,7 +208,7 @@ def test_registration_api_does_not_require_consent():
 @pytest.mark.django_db
 def test_registration_throttle_allows_ten_requests_then_returns_429(monkeypatch):
     rates = dict(ScopedRateThrottle.THROTTLE_RATES)
-    rates["registration"] = settings.THROTTLE_REGISTRATION
+    rates["registration"] = "10/minute"
     monkeypatch.setattr(ScopedRateThrottle, "THROTTLE_RATES", rates)
 
     client = APIClient()

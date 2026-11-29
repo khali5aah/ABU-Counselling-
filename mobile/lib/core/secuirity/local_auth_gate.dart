@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'biometric_service.dart';
@@ -25,10 +26,17 @@ class _LocalAuthenticationGateState extends State<LocalAuthenticationGate> {
   bool _isAuthenticating = true;
   bool _isAuthenticated = false;
 
+  bool get _useWebPreviewFallback =>
+      kIsWeb && widget.biometricService == null;
+
   @override
   void initState() {
     super.initState();
-    _authenticate();
+    if (_useWebPreviewFallback) {
+      _isAuthenticating = false;
+    } else {
+      _authenticate();
+    }
   }
 
   Future<void> _authenticate() async {
@@ -60,14 +68,22 @@ class _LocalAuthenticationGateState extends State<LocalAuthenticationGate> {
               const Icon(Icons.lock_outline, size: 56),
               const SizedBox(height: 16),
               Text(
-                _isAuthenticating
-                    ? 'Authenticate with biometrics or your device screen lock.'
-                    : 'Use your device PIN, pattern, or password on the system prompt. If you cancelled, try again.',
+                _useWebPreviewFallback
+                    ? 'Device biometrics are unavailable in the web browser preview. Continue to view this protected section.'
+                    : _isAuthenticating
+                        ? 'Authenticate with biometrics or your device screen lock.'
+                        : 'Use your device PIN, pattern, or password on the system prompt. If you cancelled, try again.',
                 textAlign: TextAlign.center,
               ),
               if (_isAuthenticating) ...[
                 const SizedBox(height: 20),
                 const CircularProgressIndicator(),
+              ] else if (_useWebPreviewFallback) ...[
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: () => setState(() => _isAuthenticated = true),
+                  child: const Text('Continue in Web Preview'),
+                ),
               ] else ...[
                 const SizedBox(height: 20),
                 ElevatedButton(

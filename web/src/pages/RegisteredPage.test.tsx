@@ -1,7 +1,16 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { RegisteredPage } from './RegisteredPage'
+
+vi.mock('../config', () => ({
+  config: {
+    apiBaseUrl: '',
+    useMock: false,
+    appDownloadUrl: '',
+    showDevOtp: false,
+  },
+}))
 
 describe('RegisteredPage', () => {
   it('links to the app download route after registration', () => {

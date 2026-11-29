@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../models/auth_session.dart';
+import '../models/case_message.dart';
 import '../models/otp_results.dart';
 import '../models/user.dart';
 import '../storage/token_storage.dart';
@@ -11,6 +12,9 @@ class MockApiClient implements ApiClient {
   MockApiClient(this._storage);
 
   final TokenStorage _storage;
+  final List<Map<String, dynamic>> _mockCases = [];
+  final Map<String, List<CaseMessage>> _mockMessages = {};
+  int _messageSeq = 0;
 
   static const _mockAccess = 'mock-access-token';
   static const _mockRefresh = 'mock-refresh-token';
@@ -175,6 +179,57 @@ class MockApiClient implements ApiClient {
   Future<bool> hasSession() async {
     await _delay();
     return await _storage.readRefresh() != null;
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> listCases() async =>
+      List<Map<String, dynamic>>.from(_mockCases);
+
+  @override
+  Future<Map<String, dynamic>> createCaseRemote(
+    Map<String, dynamic> payload,
+  ) async {
+    final stored = <String, dynamic>{
+      ...payload,
+      'status': payload['status'] ?? 'open',
+      'created_at':
+          payload['created_at'] ?? DateTime.now().toUtc().toIso8601String(),
+    };
+    _mockCases.insert(0, stored);
+    return stored;
+  }
+
+  @override
+  Future<List<CaseMessage>> listCaseMessages(String caseId) async {
+    final existing = _mockMessages[caseId];
+    if (existing != null) return List<CaseMessage>.from(existing);
+    final welcome = CaseMessage(
+      id: 'msg-${++_messageSeq}',
+      caseId: caseId,
+      senderRole: 'counselor',
+      body:
+          'Welcome to CHDC E-Counselling. Your case is pseudonymous and private—how can we support you right now?',
+      createdAt: DateTime.now(),
+    );
+    _mockMessages[caseId] = [welcome];
+    return [welcome];
+  }
+
+  @override
+  Future<CaseMessage> sendCaseMessage({
+    required String caseId,
+    required String body,
+  }) async {
+    final list = _mockMessages.putIfAbsent(caseId, () => []);
+    final studentMessage = CaseMessage(
+      id: 'msg-${++_messageSeq}',
+      caseId: caseId,
+      senderRole: 'student',
+      body: body,
+      createdAt: DateTime.now(),
+    );
+    list.add(studentMessage);
+    return studentMessage;
   }
 
   User _mockUser({required String username}) => User(

@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 import pytest
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.utils import timezone
@@ -103,8 +104,9 @@ def test_password_reset_request_does_not_disclose_unknown_phone(api_client, sent
 
 @pytest.mark.django_db
 def test_password_reset_expires_and_locks_after_wrong_attempt_limit(
-    api_client, registration, sent_codes
+    api_client, registration, sent_codes, monkeypatch
 ):
+    monkeypatch.setattr(settings, "OTP_MAX_ATTEMPTS", 10)
     User.objects.create_user(
         username="amina_b", password="OldStrong123!", registration=registration
     )

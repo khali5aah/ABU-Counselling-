@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../config/routes.dart';
 import 'case_controller.dart';
+import 'models/case_model.dart';
 
 class CasesListScreen extends StatefulWidget {
   const CasesListScreen({super.key});
@@ -11,10 +13,30 @@ class CasesListScreen extends StatefulWidget {
 }
 
 class _CasesListScreenState extends State<CasesListScreen> {
-  void _openCaseDetails(dynamic caseItem) {
+  Future<void> _openCreateCase() async {
+    final created = await Navigator.pushNamed<dynamic>(
+      context,
+      Routes.casesCreate,
+    );
+    if (!mounted || created != true) return;
+    final cases = context.read<CaseController>().cases;
+    final pseudonym = cases.isNotEmpty ? cases.first.pseudonym : null;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          pseudonym != null
+              ? 'Case submitted as $pseudonym'
+              : 'Counselling request submitted',
+        ),
+      ),
+    );
+  }
+
+  void _openCaseDetails(CaseModel caseItem) {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
     Navigator.pushNamed(
       context,
-      '/cases/details',
+      Routes.caseDetails,
       arguments: caseItem,
     );
   }
@@ -36,9 +58,7 @@ class _CasesListScreenState extends State<CasesListScreen> {
                   const Text('No cases found'),
                   const SizedBox(height: 16),
                   ElevatedButton.icon(
-                    onPressed: () {
-                      Navigator.pushNamed(context, '/cases/create');
-                    },
+                    onPressed: _openCreateCase,
                     icon: const Icon(Icons.add),
                     label: const Text('Add Your First Case'),
                   ),
@@ -49,8 +69,6 @@ class _CasesListScreenState extends State<CasesListScreen> {
               itemCount: casesList.length,
               itemBuilder: (context, index) {
                 final caseItem = casesList[index];
-
-                // Safely extract pseudonym whether caseItem is a Map or an Object model
                 final pseudonym = caseItem.pseudonym.isNotEmpty
                     ? caseItem.pseudonym
                     : 'Protected Case';
@@ -61,12 +79,10 @@ class _CasesListScreenState extends State<CasesListScreen> {
                     leading: const CircleAvatar(
                       child: Icon(Icons.folder_open),
                     ),
-                    // Displays the actual pseudonym (e.g. "Blue Sun") instead of "Case #1"
                     title: Text(
                       pseudonym,
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
-                    // Replaced raw caseItem.toString() with a privacy-compliant placeholder
                     subtitle:
                         const Text('Tap to authenticate and view details'),
                     trailing: const Icon(Icons.chevron_right),
@@ -76,9 +92,7 @@ class _CasesListScreenState extends State<CasesListScreen> {
               },
             ),
       floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          Navigator.pushNamed(context, '/cases/create');
-        },
+        onPressed: _openCreateCase,
         child: const Icon(Icons.add),
       ),
     );

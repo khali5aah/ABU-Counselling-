@@ -12,6 +12,7 @@ urlpatterns = [
     path("api/v1/health/", views.health),
     path("api/v1/registrations/", include("apps.registrations.urls")),
     path("api/v1/auth/", include("apps.authentication.urls")),
+    path("api/v1/cases/", include("apps.cases.urls")),
     path("api/v1/dev/otp-codes/", DevOtpCodesView.as_view()),
     path("api/v1/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/v1/docs/", SpectacularSwaggerView.as_view(url_name="schema")),

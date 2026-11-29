@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:math';
-import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:sss256/sss256.dart';
 
@@ -110,6 +110,7 @@ class CaseCryptoService {
       : _secureStorage = secureStorage ?? const FlutterSecureStorage();
 
   final FlutterSecureStorage _secureStorage;
+  final Map<String, String> _fallbackStorage = <String, String>{};
   final AesGcm _cipher = AesGcm.with256bits();
   final X25519 _keyExchange = X25519();
 
@@ -117,6 +118,39 @@ class CaseCryptoService {
   static const IOSOptions _iosOptions = IOSOptions(
     accessibility: KeychainAccessibility.first_unlock_this_device,
   );
+
+  Future<String?> _readShard(String key) async {
+    try {
+      return await _secureStorage.read(
+        key: key,
+        aOptions: _androidOptions,
+        iOptions: _iosOptions,
+      );
+    } on MissingPluginException {
+      return _fallbackStorage[key];
+    } on PlatformException {
+      return _fallbackStorage[key];
+    } on UnsupportedError {
+      return _fallbackStorage[key];
+    }
+  }
+
+  Future<void> _writeShard(String key, String value) async {
+    try {
+      await _secureStorage.write(
+        key: key,
+        value: value,
+        aOptions: _androidOptions,
+        iOptions: _iosOptions,
+      );
+    } on MissingPluginException {
+      _fallbackStorage[key] = value;
+    } on PlatformException {
+      _fallbackStorage[key] = value;
+    } on UnsupportedError {
+      _fallbackStorage[key] = value;
+    }
+  }
 
   static String generateCaseUuid() {
     final random = Random.secure();
@@ -157,11 +191,7 @@ class CaseCryptoService {
   }
 
   Future<bool> isShardBStored(String caseId) async {
-    final value = await _secureStorage.read(
-      key: 'case_shard_b_$caseId',
-      aOptions: _androidOptions,
-      iOptions: _iosOptions,
-    );
+    final value = await _readShard('case_shard_b_$caseId');
     return value != null;
   }
 
@@ -198,12 +228,7 @@ class CaseCryptoService {
         (i) => studentKey[i] ^ shardB[i],
       ));
 
-      await _secureStorage.write(
-        key: 'case_shard_b_$caseId',
-        value: base64Encode(shardB),
-        aOptions: _androidOptions,
-        iOptions: _iosOptions,
-      );
+      await _writeShard('case_shard_b_$caseId', base64Encode(shardB));
 
       committeeBytes = Uint8List.fromList(kCommittee);
       rawShares = splitSecret(
@@ -340,11 +365,7 @@ class CaseCryptoService {
     required String wrappedKeyA,
   }) async {
     final shardABytes = base64Decode(shardA);
-    final shardBBase64 = await _secureStorage.read(
-      key: 'case_shard_b_$caseId',
-      aOptions: _androidOptions,
-      iOptions: _iosOptions,
-    );
+    final shardBBase64 = await _readShard('case_shard_b_$caseId');
     if (shardBBase64 == null) {
       throw StateError('Student shard B not found for case $caseId');
     }

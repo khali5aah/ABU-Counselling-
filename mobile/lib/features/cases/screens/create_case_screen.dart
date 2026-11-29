@@ -39,75 +39,83 @@ class _CreateCaseScreenState extends State<CreateCaseScreen> {
 
     setState(() => _isSubmitting = true);
 
+    CaseController? controller = context.read<CaseController>();
+    dynamic summary;
     try {
-      final summary =
-          await context.read<CaseController>().createCase(
-                phoneNumber: _phoneController.text.trim(),
-                matricNumber: _matricController.text.trim(),
-                category: _selectedCategory,
-                description: _descriptionController.text.trim(),
-              );
-
+      summary = await controller.createCase(
+        phoneNumber: _phoneController.text.trim(),
+        matricNumber: _matricController.text.trim(),
+        category: _selectedCategory,
+        description: _descriptionController.text.trim(),
+      );
+    } catch (_) {
       if (!mounted) return;
-      if (summary != null) {
-        await showDialog<void>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('Prototype Crypto Summary'),
-            content: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text('Case ID: ${summary.caseId}'),
-                  Text('Case name: ${summary.caseName}'),
-                  Text(
-                    'Encrypted identity: ${summary.hasEncryptedIdentity ? 'present' : 'missing'}',
-                  ),
-                  Text(
-                    'wrapped_key_A: ${summary.hasWrappedKeyA ? 'present' : 'missing'}',
-                  ),
-                  Text(
-                    'shard_A: ${summary.hasShardA ? 'present' : 'missing'}',
-                  ),
-                  Text(
-                    'wrapped_key_B: ${summary.hasWrappedKeyB ? 'present' : 'missing'}',
-                  ),
-                  Text(
-                    'Committee shares: ${summary.committeeShareCount} encrypted',
-                  ),
-                  Text(
-                    'shard_B: ${summary.shardBStored ? 'stored in secure storage' : 'not stored'}',
-                  ),
-                  const SizedBox(height: 12),
-                  const Text('snake_case payload structure:'),
-                  Text(summary.payloadStructure.toString()),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Prototype/local-only: no live case endpoint is called.',
-                  ),
-                  const Text(
-                    'Raw keys and ciphertext values are intentionally omitted.',
-                  ),
-                ],
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Close'),
-              ),
-            ],
-          ),
-        );
-      }
-      if (!mounted) return;
-      Navigator.of(context).pop();
-    } finally {
-      if (mounted) {
-        setState(() => _isSubmitting = false);
-      }
+      setState(() => _isSubmitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not submit your request. Please try again.'),
+        ),
+      );
+      return;
     }
+
+    if (!mounted) return;
+    setState(() => _isSubmitting = false);
+
+    if (summary != null) {
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Prototype Crypto Summary'),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Case ID: ${summary.caseId}'),
+                Text('Case name: ${summary.caseName}'),
+                Text(
+                  'Encrypted identity: ${summary.hasEncryptedIdentity ? 'present' : 'missing'}',
+                ),
+                Text(
+                  'wrapped_key_A: ${summary.hasWrappedKeyA ? 'present' : 'missing'}',
+                ),
+                Text(
+                  'shard_A: ${summary.hasShardA ? 'present' : 'missing'}',
+                ),
+                Text(
+                  'wrapped_key_B: ${summary.hasWrappedKeyB ? 'present' : 'missing'}',
+                ),
+                Text(
+                  'Committee shares: ${summary.committeeShareCount} encrypted',
+                ),
+                Text(
+                  'shard_B: ${summary.shardBStored ? 'stored in secure storage' : 'not stored'}',
+                ),
+                const SizedBox(height: 12),
+                const Text('snake_case payload structure:'),
+                Text(summary.payloadStructure.toString()),
+                const SizedBox(height: 12),
+                const Text(
+                  'Prototype/local-only: no live case endpoint is called.',
+                ),
+                const Text(
+                  'Raw keys and ciphertext values are intentionally omitted.',
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Close'),
+            ),
+          ],
+        ),
+      );
+    }
+    if (!mounted) return;
+    Navigator.of(context).pop(true);
   }
 
   @override

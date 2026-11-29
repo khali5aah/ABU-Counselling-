@@ -1,22 +1,32 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:google_mlkit_entity_extraction/google_mlkit_entity_extraction.dart';
 
 class PiiScrubberService {
-  final _entityExtractor = EntityExtractor(
-    language: EntityExtractorLanguage.english,
-  );
+  EntityExtractor? _entityExtractor;
+
+  EntityExtractor _getExtractor() => _entityExtractor ??= EntityExtractor(
+        language: EntityExtractorLanguage.english,
+      );
 
   /// Downloads the offline ML Kit entity extraction model if not already cached.
   Future<void> initialize() async {
-    final modelManager = EntityExtractorModelManager();
-    final isDownloaded = await modelManager.isModelDownloaded(
-      EntityExtractorLanguage.english.name,
-    );
-    if (!isDownloaded) {
-      await modelManager.downloadModel(
+    if (kIsWeb) return;
+    try {
+      final modelManager = EntityExtractorModelManager();
+      final isDownloaded = await modelManager.isModelDownloaded(
         EntityExtractorLanguage.english.name,
-        isWifiRequired: false,
       );
+      if (!isDownloaded) {
+        await modelManager.downloadModel(
+          EntityExtractorLanguage.english.name,
+          isWifiRequired: false,
+        );
+      }
+    } on MissingPluginException {
+      // Unsupported on desktop/CI VMs.
+    } on UnsupportedError {
+      // Unsupported on web/desktop platforms.
     }
   }
 
@@ -48,9 +58,10 @@ class PiiScrubberService {
   /// Scrubs incidental PII using both regex patterns and offline ML Kit NER.
   Future<String> scrubNarrative(String rawText) async {
     String scrubbed = scrubRegexPatterns(rawText);
+    if (kIsWeb) return scrubbed;
 
     try {
-      final annotations = await _entityExtractor.annotateText(scrubbed);
+      final annotations = await _getExtractor().annotateText(scrubbed);
 
       for (final annotation in annotations.reversed) {
         final hasSensitiveEntity = annotation.entities.any((e) =>
@@ -67,17 +78,23 @@ class PiiScrubberService {
         }
       }
     } on MissingPluginException {
-      // Fallback to regex-scrubbed output when running on desktop/CI test VMs
+      // Fallback to regex-scrubbed output when running on desktop/CI test VMs.
+    } on UnsupportedError {
+      // Fallback to regex-scrubbed output on unsupported platforms.
     }
 
     return scrubbed;
   }
 
   Future<void> dispose() async {
+    final extractor = _entityExtractor;
+    if (kIsWeb || extractor == null) return;
     try {
-      await _entityExtractor.close();
+      await extractor.close();
     } on MissingPluginException {
-      // Ignore on desktop/CI test VMs without ML Kit platform channels
+      // Ignore on desktop/CI test VMs without ML Kit platform channels.
+    } on UnsupportedError {
+      // Ignore on unsupported platforms.
     }
   }
 }

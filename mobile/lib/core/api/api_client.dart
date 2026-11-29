@@ -1,4 +1,5 @@
 import '../models/auth_session.dart';
+import '../models/case_message.dart';
 import '../models/otp_results.dart';
 import '../models/user.dart';
 
@@ -21,4 +22,12 @@ abstract class ApiClient {
   Future<User> me();
   Future<void> logout();
   Future<bool> hasSession();
+
+  Future<List<Map<String, dynamic>>> listCases();
+  Future<Map<String, dynamic>> createCaseRemote(Map<String, dynamic> payload);
+  Future<List<CaseMessage>> listCaseMessages(String caseId);
+  Future<CaseMessage> sendCaseMessage({
+    required String caseId,
+    required String body,
+  });
 }

@@ -1,6 +1,8 @@
 import 'dart:math';
 
 class PseudonymGenerator {
+  static final Random _random = Random.secure();
+
   static const List<String> _colors = [
     'Pink',
     'Yellow',
@@ -24,13 +26,13 @@ class PseudonymGenerator {
   ];
 
   /// Generates an anonymous identifier like "Pink Flame" or "Yellow Sun 42".
-  static String generate({bool includeNumber = false}) {
-    final random = Random();
-    final color = _colors[random.nextInt(_colors.length)];
-    final noun = _nouns[random.nextInt(_nouns.length)];
+  static String generate({bool includeNumber = false, Random? random}) {
+    final rng = random ?? _random;
+    final color = _colors[rng.nextInt(_colors.length)];
+    final noun = _nouns[rng.nextInt(_nouns.length)];
 
     if (includeNumber) {
-      final number = random.nextInt(90) + 10;
+      final number = rng.nextInt(90) + 10;
       return '$color $noun $number';
     }
     return '$color $noun';

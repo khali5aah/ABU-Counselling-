@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 
+import '../core/secuirity/local_auth_gate.dart';
 import '../features/auth/screens/account_setup_screen.dart';
-import '../features/auth/screens/dummy_chat_screen.dart';
 import '../features/auth/screens/login_screen.dart';
 import '../features/auth/screens/otp_screen.dart';
 import '../features/auth/screens/phone_entry_screen.dart';
 import '../features/auth/screens/welcome_screen.dart';
-import '../core/secuirity/local_auth_gate.dart';
-import '../features/navigation/main_tab_screen.dart';
+import '../features/cases/models/case_model.dart';
+import '../features/cases/screens/case_chat_screen.dart';
+import '../features/cases/screens/case_details_screen.dart';
 import '../features/cases/screens/create_case_screen.dart';
+import '../features/navigation/main_tab_screen.dart';
 
 class Routes {
   static const splash = '/';
@@ -43,17 +45,24 @@ class Routes {
       case home:
         return MaterialPageRoute(builder: (_) => const MainTabScreen());
       case caseDetails:
+        final caseData = _normalizeCaseData(settings.arguments);
         return MaterialPageRoute(
           builder: (_) => LocalAuthenticationGate(
-            localizedReason: 'Authenticate to open your counselling chat',
-            child: DummyChatScreen(),
+            localizedReason: 'Authenticate to view this counselling case',
+            child: CaseDetailScreen(caseData: caseData),
           ),
         );
       case chat:
+        final chatData = _normalizeCaseData(settings.arguments);
         return MaterialPageRoute(
           builder: (_) => LocalAuthenticationGate(
             localizedReason: 'Authenticate to open your counselling chat',
-            child: DummyChatScreen(),
+            child: CaseChatScreen(
+              caseId: (chatData['id'] ?? 'general').toString(),
+              pseudonym: (chatData['pseudonym'] ?? 'Protected Case').toString(),
+              category: chatData['category']?.toString(),
+              status: (chatData['status'] ?? 'Open').toString(),
+            ),
           ),
         );
       default:
@@ -63,6 +72,47 @@ class Routes {
           ),
         );
     }
+  }
+
+  static Map<String, dynamic> _normalizeCaseData(Object? args) {
+    if (args is CaseModel) {
+      return <String, dynamic>{
+        'id': args.id,
+        'pseudonym': args.pseudonym,
+        'category': args.category,
+        'status': _formatCaseStatus(args.status),
+        'created_at': _formatCaseDate(args.createdAt),
+      };
+    }
+    if (args is Map) {
+      final map = args.map((key, value) => MapEntry(key.toString(), value));
+      if (!map.containsKey('created_at') && map['createdAt'] != null) {
+        map['created_at'] = map['createdAt'].toString();
+      }
+      return map;
+    }
+    return <String, dynamic>{};
+  }
+
+  static String _formatCaseStatus(CaseStatus status) {
+    switch (status) {
+      case CaseStatus.open:
+        return 'Open';
+      case CaseStatus.inProgress:
+        return 'In Progress';
+      case CaseStatus.closed:
+        return 'Closed';
+    }
+  }
+
+  static String _formatCaseDate(DateTime dateTime) {
+    final local = dateTime.toLocal();
+    final y = local.year.toString().padLeft(4, '0');
+    final m = local.month.toString().padLeft(2, '0');
+    final d = local.day.toString().padLeft(2, '0');
+    final hh = local.hour.toString().padLeft(2, '0');
+    final mm = local.minute.toString().padLeft(2, '0');
+    return '$y-$m-$d $hh:$mm';
   }
 }
 

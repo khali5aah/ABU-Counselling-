@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     "apps.common",
     "apps.registrations",
     "apps.authentication",
+    "apps.cases",
 ]
 
 MIDDLEWARE = [
@@ -62,18 +63,28 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.getenv("DB_NAME", os.getenv("POSTGRES_DB", "crownbird")),
-        "USER": os.getenv("DB_USER", os.getenv("POSTGRES_USER", "crownbird")),
-        "PASSWORD": os.getenv(
-            "DB_PASSWORD", os.getenv("POSTGRES_PASSWORD", "crownbird")
-        ),
-        "HOST": os.getenv("DB_HOST", os.getenv("POSTGRES_HOST", "localhost")),
-        "PORT": os.getenv("DB_PORT", os.getenv("POSTGRES_PORT", "5432")),
+DB_ENGINE = os.getenv("DB_ENGINE", "postgres").strip().lower()
+
+if DB_ENGINE == "sqlite":
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": os.getenv("SQLITE_PATH", str(BASE_DIR / "db.sqlite3")),
+        }
     }
-}
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": os.getenv("DB_NAME", os.getenv("POSTGRES_DB", "crownbird")),
+            "USER": os.getenv("DB_USER", os.getenv("POSTGRES_USER", "crownbird")),
+            "PASSWORD": os.getenv(
+                "DB_PASSWORD", os.getenv("POSTGRES_PASSWORD", "crownbird")
+            ),
+            "HOST": os.getenv("DB_HOST", os.getenv("POSTGRES_HOST", "localhost")),
+            "PORT": os.getenv("DB_PORT", os.getenv("POSTGRES_PORT", "5432")),
+        }
+    }
 
 AUTH_USER_MODEL = "authentication.User"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -184,6 +195,10 @@ TERMII_API_KEY = os.getenv("TERMII_API_KEY", "")
 TERMII_SENDER_ID = os.getenv("TERMII_SENDER_ID", "")
 TERMII_BASE_URL = os.getenv("TERMII_BASE_URL", "https://api.ng.termii.com/api/sms/send")
 TERMII_CHANNEL = os.getenv("TERMII_CHANNEL", "dnd")
+SENDAR_API_KEY = os.getenv("SENDAR_API_KEY", "")
+SENDAR_SENDER_ID = os.getenv("SENDAR_SENDER_ID", "")
+SENDAR_BASE_URL = os.getenv("SENDAR_BASE_URL", "https://sms-submit.sendar.io")
+SENDAR_WALLET_TYPE = os.getenv("SENDAR_WALLET_TYPE", "transactional")
 
 if OTP_PROVIDER == "console" and not DEBUG:
     raise ImproperlyConfigured("Console OTP provider is only allowed when DJANGO_DEBUG=true")
@@ -197,9 +212,13 @@ if OTP_PROVIDER == "demo" and not DEMO_SIGNUP_CODES_ENABLED:
     )
 if OTP_PROVIDER == "termii" and (not TERMII_API_KEY or not TERMII_SENDER_ID):
     raise ImproperlyConfigured("TERMII credentials are required when OTP_PROVIDER=termii")
-if OTP_PROVIDER not in {"console", "demo", "termii"}:
+if OTP_PROVIDER == "sendar" and (not SENDAR_API_KEY or not SENDAR_SENDER_ID):
     raise ImproperlyConfigured(
-        "OTP_PROVIDER must be 'console', 'demo', or 'termii'."
+        "SENDAR_API_KEY and SENDAR_SENDER_ID are required when OTP_PROVIDER=sendar"
+    )
+if OTP_PROVIDER not in {"console", "demo", "termii", "sendar"}:
+    raise ImproperlyConfigured(
+        "OTP_PROVIDER must be 'console', 'demo', 'termii', or 'sendar'."
     )
 
 LOGGING = {

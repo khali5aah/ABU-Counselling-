@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:local_auth/local_auth.dart';
 
@@ -49,6 +50,7 @@ class BiometricService {
 
   /// Returns true only when at least one biometric is enrolled and usable.
   Future<bool> isBiometricsAvailable() async {
+    if (kIsWeb) return false;
     try {
       if (!await _auth.canCheckBiometrics) return false;
       return (await _auth.getAvailableBiometrics()).isNotEmpty;
@@ -56,11 +58,16 @@ class BiometricService {
       return false;
     } on PlatformException {
       return false;
+    } on MissingPluginException {
+      return false;
+    } on UnsupportedError {
+      return false;
     }
   }
 
   /// Uses Android's system prompt with device credentials allowed as fallback.
   Future<bool> authenticate({required String localizedReason}) async {
+    if (kIsWeb) return false;
     try {
       return await _auth.authenticate(
         localizedReason: localizedReason,
@@ -70,6 +77,10 @@ class BiometricService {
     } on PlatformException {
       return false;
     } on LocalAuthException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    } on UnsupportedError {
       return false;
     }
   }

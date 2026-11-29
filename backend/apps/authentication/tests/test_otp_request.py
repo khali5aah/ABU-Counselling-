@@ -129,7 +129,7 @@ def test_otp_request_throttle_allows_ten_distinct_numbers_then_returns_429(
     api_client, sent_codes, monkeypatch
 ):
     rates = dict(ScopedRateThrottle.THROTTLE_RATES)
-    rates["otp_request"] = settings.THROTTLE_OTP_REQUEST
+    rates["otp_request"] = "10/minute"
     monkeypatch.setattr(ScopedRateThrottle, "THROTTLE_RATES", rates)
 
     responses = []

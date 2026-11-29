@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../config/routes.dart';
+
 class CaseDetailScreen extends StatelessWidget {
   const CaseDetailScreen({super.key, required this.caseData});
 
@@ -7,10 +9,20 @@ class CaseDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Extract pseudonym or fallback to a secure default placeholder
-    final String pseudonym = caseData['pseudonym'] ?? 'Blue Sun';
-    final String status = caseData['status'] ?? 'Active';
-    final String createdAt = caseData['created_at'] ?? 'Recently';
+    final String pseudonym =
+        (caseData['pseudonym'] as String?)?.isNotEmpty == true
+            ? caseData['pseudonym'] as String
+            : 'Protected Case';
+    final String status = (caseData['status'] as String?)?.isNotEmpty == true
+        ? caseData['status'] as String
+        : 'Open';
+    final String? category =
+        (caseData['category'] as String?)?.isNotEmpty == true
+            ? caseData['category'] as String
+            : null;
+    final String createdAt =
+        (caseData['created_at'] ?? caseData['createdAt'] ?? 'Recently')
+            .toString();
 
     return Scaffold(
       appBar: AppBar(
@@ -22,7 +34,6 @@ class CaseDetailScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Pseudonymous Identity Card
             Card(
               elevation: 2,
               shape: RoundedRectangleBorder(
@@ -77,6 +88,17 @@ class CaseDetailScreen extends StatelessWidget {
                     const SizedBox(height: 12),
                     const Divider(),
                     const SizedBox(height: 8),
+                    if (category != null) ...[
+                      Text(
+                        "Category: $category",
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.black87,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                    ],
                     Text(
                       "Logged On: $createdAt",
                       style: const TextStyle(
@@ -88,10 +110,7 @@ class CaseDetailScreen extends StatelessWidget {
                 ),
               ),
             ),
-
             const SizedBox(height: 20),
-
-            // Privacy Notice Container (Replacing sensitive case descriptions)
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -99,9 +118,9 @@ class CaseDetailScreen extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: Colors.amber[200]!),
               ),
-              child: Column(
+              child: const Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
+                children: [
                   Row(
                     children: [
                       Icon(Icons.lock_outline, size: 18, color: Colors.brown),
@@ -128,13 +147,14 @@ class CaseDetailScreen extends StatelessWidget {
                 ],
               ),
             ),
-
             const Spacer(),
-
-            // Action button to open the Dummy Chat preview
             ElevatedButton.icon(
               onPressed: () {
-                Navigator.pushNamed(context, '/chat');
+                Navigator.pushNamed(
+                  context,
+                  Routes.chat,
+                  arguments: caseData,
+                );
               },
               icon: const Icon(Icons.chat_bubble_outline),
               label: const Text("Open Counselor Chat"),

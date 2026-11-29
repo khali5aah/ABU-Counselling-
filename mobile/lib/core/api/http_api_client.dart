@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../../config/env.dart';
 import '../models/auth_session.dart';
+import '../models/case_message.dart';
 import '../models/otp_results.dart';
 import '../models/user.dart';
 import '../storage/token_storage.dart';
@@ -31,7 +32,7 @@ class HttpApiClient implements ApiClient {
     message: 'Your session has expired. Please log in again.',
   );
 
-  Future<Map<String, dynamic>> _request(
+  Future<dynamic> _requestJson(
     String method,
     String path, {
     Map<String, Object?>? body,
@@ -55,16 +56,10 @@ class HttpApiClient implements ApiClient {
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw ApiException.fromResponse(response.statusCode, response.body);
       }
-      if (response.statusCode == 204 || response.body.isEmpty) return {};
-      final decoded = jsonDecode(response.body);
-      if (decoded is! Map<String, dynamic>) {
-        throw const ApiException(
-          statusCode: 500,
-          code: 'server_error',
-          message: 'Something went wrong. Please try again.',
-        );
+      if (response.statusCode == 204 || response.body.isEmpty) {
+        return <String, dynamic>{};
       }
-      return decoded;
+      return jsonDecode(response.body);
     } on ApiException {
       rethrow;
     } on SocketException {
@@ -75,6 +70,58 @@ class HttpApiClient implements ApiClient {
       throw ApiException.networkError;
     } on HandshakeException {
       throw ApiException.networkError;
+    }
+  }
+
+  Future<Map<String, dynamic>> _request(
+    String method,
+    String path, {
+    Map<String, Object?>? body,
+    String? accessToken,
+  }) async {
+    final decoded = await _requestJson(
+      method,
+      path,
+      body: body,
+      accessToken: accessToken,
+    );
+    if (decoded is! Map<String, dynamic>) {
+      throw const ApiException(
+        statusCode: 500,
+        code: 'server_error',
+        message: 'Something went wrong. Please try again.',
+      );
+    }
+    return decoded;
+  }
+
+  Future<dynamic> _authenticatedRequest(
+    String method,
+    String path, {
+    Map<String, Object?>? body,
+  }) async {
+    var access = await _storage.readAccess();
+    try {
+      return await _requestJson(
+        method,
+        path,
+        body: body,
+        accessToken: access ?? '',
+      );
+    } on ApiException catch (error) {
+      if (error.statusCode != 401 ||
+          (error.code != 'token_invalid' &&
+              error.code != 'not_authenticated')) {
+        rethrow;
+      }
+      await _refresh();
+      access = await _storage.readAccess();
+      return await _requestJson(
+        method,
+        path,
+        body: body,
+        accessToken: access ?? '',
+      );
     }
   }
 
@@ -137,23 +184,76 @@ class HttpApiClient implements ApiClient {
 
   @override
   Future<User> me() async {
-    var access = await _storage.readAccess();
-    try {
-      return User.fromJson(
-        await _request('GET', '/auth/me/', accessToken: access ?? ''),
-      );
-    } on ApiException catch (error) {
-      if (error.statusCode != 401 ||
-          (error.code != 'token_invalid' &&
-              error.code != 'not_authenticated')) {
-        rethrow;
-      }
-      await _refresh();
-      access = await _storage.readAccess();
-      return User.fromJson(
-        await _request('GET', '/auth/me/', accessToken: access ?? ''),
+    final decoded = await _authenticatedRequest('GET', '/auth/me/');
+    if (decoded is! Map<String, dynamic>) {
+      throw const ApiException(
+        statusCode: 500,
+        code: 'server_error',
+        message: 'Something went wrong. Please try again.',
       );
     }
+    return User.fromJson(decoded);
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> listCases() async {
+    final decoded = await _authenticatedRequest('GET', '/cases/');
+    if (decoded is! List) return [];
+    return decoded
+        .whereType<Map>()
+        .map((e) => e.map((k, v) => MapEntry(k.toString(), v)))
+        .toList();
+  }
+
+  @override
+  Future<Map<String, dynamic>> createCaseRemote(
+    Map<String, dynamic> payload,
+  ) async {
+    final decoded = await _authenticatedRequest(
+      'POST',
+      '/cases/',
+      body: payload.map((k, v) => MapEntry(k, v as Object?)),
+    );
+    if (decoded is! Map<String, dynamic>) {
+      throw const ApiException(
+        statusCode: 500,
+        code: 'server_error',
+        message: 'Something went wrong. Please try again.',
+      );
+    }
+    return decoded;
+  }
+
+  @override
+  Future<List<CaseMessage>> listCaseMessages(String caseId) async {
+    final decoded =
+        await _authenticatedRequest('GET', '/cases/$caseId/messages/');
+    if (decoded is! List) return [];
+    return decoded
+        .whereType<Map>()
+        .map((e) =>
+            CaseMessage.fromJson(e.map((k, v) => MapEntry(k.toString(), v))))
+        .toList();
+  }
+
+  @override
+  Future<CaseMessage> sendCaseMessage({
+    required String caseId,
+    required String body,
+  }) async {
+    final decoded = await _authenticatedRequest(
+      'POST',
+      '/cases/$caseId/messages/',
+      body: {'body': body},
+    );
+    if (decoded is! Map<String, dynamic>) {
+      throw const ApiException(
+        statusCode: 500,
+        code: 'server_error',
+        message: 'Something went wrong. Please try again.',
+      );
+    }
+    return CaseMessage.fromJson(decoded);
   }
 
   Future<void> _refresh() {
