@@ -1,88 +1,82 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Alert } from '../components/Alert'
-import { TextField } from '../components/TextField'
-import { registerStudent } from '../api/registrations'
-import { ApiError, type RegistrationRequest } from '../api/types'
-import { validateRegistration } from '../lib/validation'
+import { ApiError } from '../api/http'
+import { createRegistration, type RegistrationInput } from '../api/officer'
+import { normalizeE164 } from '../lib/e164'
 
-const initialValues: RegistrationRequest = {
-  first_name: '',
-  last_name: '',
-  matric_number: '',
-  phone_number: '',
+const CONTACT_EXPLANATION =
+  'If a committee override starts, a Student Affairs member will phone this person and tell them that you may be in crisis. They will not see what you wrote.'
+
+function tomorrow() {
+  const date = new Date()
+  date.setDate(date.getDate() + 1)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 }
-const fieldOrder: Array<keyof RegistrationRequest> = ['first_name', 'last_name', 'matric_number', 'phone_number']
 
 export function RegisterPage() {
-  const [values, setValues] = useState(initialValues)
-  const [errors, setErrors] = useState<Partial<Record<keyof RegistrationRequest, string>>>({})
-  const [alert, setAlert] = useState<string>()
-  const [pending, setPending] = useState(false)
-  const busyRef = useRef(false)
   const navigate = useNavigate()
-
-  function validateField(name: keyof RegistrationRequest, value: string) {
-    const message = validateRegistration({ ...values, [name]: value })[name]
-    setErrors((current) => ({ ...current, [name]: message }))
-  }
-
-  function updateField(name: keyof RegistrationRequest, value: string | boolean) {
-    setValues((current) => ({ ...current, [name]: value }))
-    setErrors((current) => ({ ...current, [name]: undefined }))
-    setAlert(undefined)
-  }
+  const [fullName, setFullName] = useState('')
+  const [studentId, setStudentId] = useState('')
+  const [phoneNumber, setPhoneNumber] = useState('')
+  const [expiryDate, setExpiryDate] = useState('')
+  const [hasContact, setHasContact] = useState(false)
+  const [contactName, setContactName] = useState('')
+  const [contactPhone, setContactPhone] = useState('')
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [welcomeMessageSent, setWelcomeMessageSent] = useState<boolean | null>(null)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (busyRef.current) return
-    const nextErrors = validateRegistration(values)
-    setErrors(nextErrors)
-    const firstInvalid = fieldOrder.find((name) => nextErrors[name])
-    if (firstInvalid) {
-      document.getElementById(firstInvalid)?.focus()
-      return
-    }
-
-    busyRef.current = true
-    setPending(true)
-    setAlert(undefined)
+    setError('')
+    setSaving(true)
     try {
-      const response = await registerStudent({
-        first_name: values.first_name.trim(),
-        last_name: values.last_name.trim(),
-        matric_number: values.matric_number.trim(),
-        phone_number: values.phone_number.trim(),
-      })
-      navigate('/registered', { state: response, replace: true })
-    } catch (error) {
-      if (!(error instanceof ApiError)) {
-        setAlert('Something went wrong. Please try again.')
-      } else if (error.code === 'validation_error' || error.code === 'duplicate') {
-        const matched: Partial<Record<keyof RegistrationRequest, string>> = {}
-        const extras: string[] = []
-        for (const [name, messages] of Object.entries(error.fields)) {
-          if (name === 'non_field_errors') continue
-          const field = fieldOrder.find((fieldName) => fieldName === name)
-          if (field) {
-            if (messages[0]) matched[field] = messages[0]
-          } else {
-            extras.push(...messages)
+      const input: RegistrationInput = {
+        full_name: fullName.trim(),
+        student_id: studentId.trim(),
+        phone_number: normalizeE164(phoneNumber),
+        account_expiry_date: expiryDate,
+        emergency_contact: hasContact
+          ? {
+            name: contactName.trim(),
+            phone_number: normalizeE164(contactPhone),
+            explained_to_student: true,
           }
-        }
-        setErrors(matched)
-        setAlert([error.message, ...(error.fields.non_field_errors ?? []), ...extras].join(' '))
-      } else if (error.code === 'rate_limited') {
-        setAlert(error.retryAfter !== undefined
-          ? `Too many attempts. Please try again in ${error.retryAfter} seconds.`
-          : 'Too many attempts. Please try again shortly.')
+          : null,
+      }
+      const result = await createRegistration(input)
+      setFullName('')
+      setStudentId('')
+      setPhoneNumber('')
+      setExpiryDate('')
+      setHasContact(false)
+      setContactName('')
+      setContactPhone('')
+      setWelcomeMessageSent(result.welcome_message_sent)
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.status === 401) {
+        navigate('/login', { replace: true })
       } else {
-        setAlert(error.message)
+        setError(caught instanceof Error ? caught.message : 'Something went wrong. Please try again.')
       }
     } finally {
-      busyRef.current = false
-      setPending(false)
+      setSaving(false)
     }
+  }
+
+  if (welcomeMessageSent !== null) {
+    return (
+      <main className="page-shell">
+        <section className="form-panel" aria-live="polite">
+          <h1>Claims created</h1>
+          {welcomeMessageSent ? (
+            <p>Install the app within 7 days and confirm your number.</p>
+          ) : (
+            <p>Claims created. The welcome message could not be sent, so give the student the app link in person.</p>
+          )}
+        </section>
+      </main>
+    )
   }
 
   return (
@@ -91,45 +85,95 @@ export function RegisterPage() {
         <header className="brand-header">
           <div className="brand-mark" aria-hidden="true">C</div>
           <div>
-            <p className="eyebrow">CHDC STUDENT PORTAL</p>
-            <h1 id="page-title">CHDC E-Counselling</h1>
-            <p className="subtitle">CHDC student registration</p>
+            <p className="eyebrow">CHDC OFFICER PORTAL</p>
+            <h1 id="page-title">Register a student</h1>
           </div>
+          <a className="button button-secondary" href="/logout">Log out</a>
         </header>
 
-        <div className="section-heading">
-          <span className="section-index">01</span>
-          <div><h2>Student details</h2><p>Register to continue in the CHDC E-Counselling mobile app.</p></div>
-        </div>
-
         <form onSubmit={handleSubmit} noValidate>
-          <div className="fields-grid">
-            <TextField name="first_name" label="First name" autoComplete="given-name" value={values.first_name}
-              onChange={(event) => updateField('first_name', event.target.value)}
-              onBlur={(event) => validateField('first_name', event.target.value)} error={errors.first_name} />
-            <TextField name="last_name" label="Last name" autoComplete="family-name" value={values.last_name}
-              onChange={(event) => updateField('last_name', event.target.value)}
-              onBlur={(event) => validateField('last_name', event.target.value)} error={errors.last_name} />
-            <TextField name="matric_number" label="Matric number" placeholder="U25COXXXX" autoCapitalize="characters" value={values.matric_number}
-              onChange={(event) => updateField('matric_number', event.target.value)}
-              onBlur={(event) => validateField('matric_number', event.target.value)} error={errors.matric_number} />
-            <TextField name="phone_number" label="Phone number" type="tel" inputMode="tel" autoComplete="tel"
-              placeholder="e.g. 0803 123 4567" helper="You'll verify this number by SMS in the mobile app." value={values.phone_number}
-              onChange={(event) => updateField('phone_number', event.target.value)}
-              onBlur={(event) => validateField('phone_number', event.target.value)} error={errors.phone_number} />
-          </div>
-          {alert && <Alert type="error">{alert}</Alert>}
-          <button className="button button-primary submit-button" type="submit" disabled={pending} aria-busy={pending}>
-            {pending ? 'Registering…' : 'Register'}{!pending && <span aria-hidden="true">→</span>}
-          </button>
-          <p className="privacy-note"><span aria-hidden="true">●</span> Your details are used to verify your student account.</p>
+            <label>
+              Full name
+              <input
+                autoComplete="off"
+                required
+                value={fullName}
+                onChange={(event) => setFullName(event.target.value)}
+              />
+            </label>
+            <label>
+              Student ID
+              <input
+                autoComplete="off"
+                required
+                value={studentId}
+                onChange={(event) => setStudentId(event.target.value)}
+              />
+            </label>
+            <label htmlFor="student-phone">Phone number</label>
+            <input
+              id="student-phone"
+              autoComplete="tel"
+              inputMode="tel"
+              required
+              value={phoneNumber}
+              onChange={(event) => setPhoneNumber(event.target.value)}
+            />
+            <small>Enter a Nigerian number such as 0801 234 5678.</small>
+            <label>
+              Account expiry date
+              <input
+                type="date"
+                min={tomorrow()}
+                required
+                value={expiryDate}
+                onChange={(event) => setExpiryDate(event.target.value)}
+              />
+            </label>
+
+            <fieldset>
+              <legend>Emergency contact (optional)</legend>
+              <p>{CONTACT_EXPLANATION}</p>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={hasContact}
+                  onChange={(event) => setHasContact(event.target.checked)}
+                />
+                Explained to the student
+              </label>
+              <label>
+                Contact name
+                <input
+                  autoComplete="off"
+                  disabled={!hasContact}
+                  required={hasContact}
+                  value={contactName}
+                  onChange={(event) => setContactName(event.target.value)}
+                />
+              </label>
+              <label>
+                Contact phone number
+                <input
+                  autoComplete="off"
+                  inputMode="tel"
+                  disabled={!hasContact}
+                  required={hasContact}
+                  value={contactPhone}
+                  onChange={(event) => setContactPhone(event.target.value)}
+                />
+              </label>
+            </fieldset>
+
+            {error && <p role="alert">{error}</p>}
+            <button className="button button-primary" type="submit" disabled={saving}>
+              {saving ? 'Saving…' : 'Create claims'}
+            </button>
         </form>
       </section>
-      <aside className="side-note" aria-label="Registration information">
-        <span className="side-note-rule" />
-        <p>ONE PORTAL.<br />A BETTER PATH<br />TO WELLBEING.</p>
-        <small>Student support starts with a secure registration.</small>
-      </aside>
+      <nav aria-label="Officer navigation">
+        <a href="/registry">Search registry</a>
+      </nav>
     </main>
   )
 }

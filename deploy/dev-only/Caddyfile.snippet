@@ -1,0 +1,6 @@
+handle /mails/* {
+	basic_auth {
+		{$MAILS_USER} {$MAILS_PASSWORD_HASH}
+	}
+	reverse_proxy mailpit:8025
+}
