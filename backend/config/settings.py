@@ -49,6 +49,9 @@ INSTALLED_APPS = [
     "apps.registrations",
     "apps.authentication",
     "apps.cases",
+    "claims.apps.ClaimsConfig",
+    "messaging.apps.MessagingConfig",
+    "officer.apps.OfficerConfig",
 ]
 
 MIDDLEWARE = [

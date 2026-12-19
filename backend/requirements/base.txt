@@ -1,0 +1,3 @@
+-r p1.txt
+-r p2.txt
+
