@@ -13,6 +13,17 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      DB_NAME: crownbird
+      DB_HOST: localhost
+      COUNSELING_APP_DB_USER: crownbird
+      COUNSELING_APP_DB_PASSWORD: crownbird
+      CLAIM_STEP_DB_USER: crownbird
+      CLAIM_STEP_DB_PASSWORD: crownbird
+      OFFICER_APP_DB_USER: crownbird
+      OFFICER_APP_DB_PASSWORD: crownbird
+      MIGRATOR_DB_USER: crownbird
+      MIGRATOR_DB_PASSWORD: crownbird
     services:
       postgres:
         image: postgres:16
