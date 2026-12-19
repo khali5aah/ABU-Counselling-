@@ -1,0 +1,14 @@
+{$DOMAIN} {
+	@api path /api/* /officer/api/*
+	handle @api {
+		reverse_proxy backend:8000
+	}
+
+	import /etc/caddy/dev-only/Caddyfile.snippet
+
+	handle {
+		root * /srv/web
+		try_files {path} /index.html
+		file_server
+	}
+}

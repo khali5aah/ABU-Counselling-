@@ -1,110 +1,101 @@
 import uuid
 
 from django.contrib.auth.base_user import AbstractBaseUser, BaseUserManager
-from django.contrib.auth.models import PermissionsMixin
 from django.db import models
 from django.utils import timezone
 
 
 class UserManager(BaseUserManager):
-    def create_user(self, username, password=None, registration=None, **extra):
+    def create_user(self, username, password=None, *, using, **extra_fields):
         username = (username or "").strip().lower()
         if not username:
             raise ValueError("The username must be set.")
-        user = self.model(username=username, registration=registration, **extra)
+        if not using:
+            raise ValueError("A database alias is required.")
+        user = self.model(username=username, **extra_fields)
         if password is not None:
             user.set_password(password)
-        user.save(using=self._db)
+        user.save(using=using)
         return user
 
-    def create_superuser(self, username, password=None, **extra):
-        extra.setdefault("is_staff", True)
-        extra.setdefault("is_superuser", True)
-        if extra.get("is_staff") is not True:
-            raise ValueError("Superuser must have is_staff=True.")
-        if extra.get("is_superuser") is not True:
-            raise ValueError("Superuser must have is_superuser=True.")
-        return self.create_user(username, password=password, registration=None, **extra)
 
+class User(AbstractBaseUser):
+    class AccountType(models.TextChoices):
+        STUDENT = "student", "Student"
+        EMERGENCY_CONTACT = "emergency_contact", "Emergency contact"
+        POOL_MEMBER = "pool_member", "Pool member"
 
-class User(AbstractBaseUser, PermissionsMixin):
+    last_login = None
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    username = models.CharField(max_length=30, unique=True)
-    registration = models.OneToOneField(
-        "registrations.StudentRegistration",
-        on_delete=models.PROTECT,
-        null=True,
-        blank=True,
-        related_name="account",
+    username = models.CharField(max_length=64, unique=True)
+    type = models.CharField(
+        max_length=32,
+        choices=AccountType.choices,
+        default=AccountType.STUDENT,
     )
+    account_expiry_date = models.DateField(null=True, blank=True)
+    device_key_public = models.TextField(default="")
+    approval_key_public = models.TextField(default="")
+    ec_setup_failed = models.BooleanField(default=False)
+    name = models.CharField(max_length=255, null=True, blank=True)
+    role = models.CharField(max_length=64, null=True, blank=True)
     is_active = models.BooleanField(default=True)
-    is_staff = models.BooleanField(default=False)
-    date_joined = models.DateTimeField(default=timezone.now)
 
     USERNAME_FIELD = "username"
     REQUIRED_FIELDS = []
-
     objects = UserManager()
 
     class Meta:
-        db_table = "user_accounts"
-
-    def save(self, *args, **kwargs):
-        self.username = (self.username or "").strip().lower()
-        super().save(*args, **kwargs)
-
-    @property
-    def first_name(self):
-        return self.registration.first_name if self.registration else ""
-
-    @property
-    def last_name(self):
-        return self.registration.last_name if self.registration else ""
-
-    @property
-    def phone_number(self):
-        return self.registration.phone_number if self.registration else ""
-
-    def __str__(self):
-        return self.username
+        db_table = "account"
 
 
-class PhoneVerification(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    registration = models.ForeignKey(
-        "registrations.StudentRegistration",
-        on_delete=models.CASCADE,
-        related_name="phone_verifications",
-    )
-    phone_number = models.CharField(max_length=14, db_index=True)
-    code_hash = models.CharField(max_length=64)
-    expires_at = models.DateTimeField()
-    attempts = models.PositiveSmallIntegerField(default=0)
-    max_attempts = models.PositiveSmallIntegerField()
-    verified_at = models.DateTimeField(null=True, blank=True)
-    invalidated_at = models.DateTimeField(null=True, blank=True)
-    setup_token_hash = models.CharField(max_length=64, null=True, blank=True, unique=True)
-    setup_token_expires_at = models.DateTimeField(null=True, blank=True)
-    setup_token_used_at = models.DateTimeField(null=True, blank=True)
-    is_registration_code = models.BooleanField(default=False)
-    created_at = models.DateTimeField(auto_now_add=True)
+class KeyListEntry(models.Model):
+    pk = models.CompositePrimaryKey("account_id", "public_key")
+    account_id = models.UUIDField()
+    public_key = models.TextField()
+    active = models.BooleanField(default=True)
 
     class Meta:
-        db_table = "phone_verifications"
-        ordering = ["-created_at"]
-
-    def __str__(self):
-        return f"{self.phone_number} ({self.registration})"
+        db_table = "key_list_entry"
 
 
-class PasswordReset(models.Model):
-    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    phone_number = models.CharField(max_length=14, db_index=True)
-    otp_code = models.CharField(max_length=64)
-    expires_at = models.DateTimeField()
-    is_used = models.BooleanField(default=False)
-    attempts = models.PositiveSmallIntegerField(default=0)
+class EcLink(models.Model):
+    pk = models.CompositePrimaryKey("student_account_id", "ec_account_id")
+    student_account_id = models.UUIDField()
+    ec_account_id = models.UUIDField()
 
     class Meta:
-        db_table = "password_resets"
-        ordering = ["-expires_at"]
+        db_table = "ec_link"
+
+
+class PendingPairing(models.Model):
+    pk = models.CompositePrimaryKey("account_id", "pairing_value")
+    account_id = models.UUIDField()
+    pairing_value = models.CharField(max_length=32)
+
+    class Meta:
+        db_table = "pending_pairing"
+
+
+class AuditEvent(models.Model):
+    class Kind(models.TextChoices):
+        KEY_LIST_ADDED = "key_list_added", "Key-list entry added"
+        KEY_LIST_REMOVED = "key_list_removed", "Key-list entry removed"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    kind = models.CharField(max_length=32, choices=Kind.choices)
+    account_id = models.UUIDField()
+    occurred_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        db_table = "audit_event"
+
+
+class AuthToken(models.Model):
+    token_hash = models.CharField(max_length=64, primary_key=True)
+    account_id = models.UUIDField()
+    expires_at = models.DateTimeField()
+
+    class Meta:
+        db_table = "auth_token"

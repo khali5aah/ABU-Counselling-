@@ -1,55 +1,36 @@
-# CHDC Student Registration web portal
+# CHDC Officer Web App
 
-This React + TypeScript + Vite app lets students submit their name, matric
-number, and Nigerian phone number to the backend registration API. The
-confirmation page can link to the mobile APK.
-
-## Requirements
-
-- Node.js 20+ and npm
-- Django API at `http://localhost:8000` for live mode
+The React + TypeScript app provides the M3 officer sign-in, student registration,
+and registry search/edit workflows. Students do not create accounts in this
+portal; the mobile app activates accounts from one-time claims.
 
 ## Run locally
 
-```bash
+```sh
 cp .env.example .env.local
 npm install
 npm run dev
 ```
 
-Vite serves the portal at `http://localhost:5173`. Mock mode is enabled in the
-example configuration and simulates responses without saving anything.
+Mock mode uses only in-memory data. To use the API, set `VITE_USE_MOCK=false`;
+Vite proxies relative `/api/` and `/officer/api/` requests to Django at
+`http://localhost:8000`.
 
-To use the API, set the following values in `.env.local`:
+## Routes
 
-```dotenv
-VITE_USE_MOCK=false
-VITE_API_BASE_URL=http://localhost:8000
-```
+- `/login` — officer sign-in.
+- `/register` — officer-only claim creation.
+- `/registry` and `/registry/<registry_id>` — officer-only registry search and edit.
+- `/registered` — public install instructions with no personal data.
+- `/logout` — end the officer session.
 
-Optional variables are `VITE_APP_DOWNLOAD_URL` (APK download URL) and
-`VITE_SHOW_DEV_OTP` (development-only display for console OTP codes; keep
-disabled outside local testing).
-
-## Routes and data flow
-
-- `/register` — registration form
-- `/registered` — successful registration confirmation
-- Other paths — not-found page
-- Live requests use `POST /api/v1/registrations/`; the API contract defines
-  normalization, validation, duplicate handling, and error responses.
-
-The portal does not provide mobile account setup or counselling case
-management. The case feature is a separate, local-only mobile prototype.
+The app does not store registry data in browser storage. Officer API responses
+are no-store, and search text is sent in a POST body rather than a URL.
 
 ## Checks
 
-```bash
+```sh
 npm test
 npm run lint
 npm run build
 ```
-
-See the [user guide](../docs/user-guide.md),
-[API contract](../docs/api-contract.md), and
-[technical overview](../docs/technical-overview.md).
