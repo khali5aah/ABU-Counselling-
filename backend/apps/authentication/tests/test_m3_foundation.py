@@ -76,6 +76,21 @@ class SharedFoundationTests(TestCase):
         )
         self.assertEqual(User._meta.db_table, "account")
 
+    def test_m3_routes_require_authentication_and_omit_retired_flows(self):
+        client = APIClient()
+        response = client.get("/api/v1/account/ec-status/")
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.json()["error"]["code"], "invalid_signature")
+
+        for path in (
+            "/api/v1/auth/otp/request/",
+            "/api/v1/auth/forgot-password/",
+            "/api/v1/registrations/",
+            "/api/v1/cases/",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(client.post(path, {}, format="json").status_code, 404)
+
     def test_production_rejects_insecure_cookies(self):
         environment = os.environ.copy()
         environment.update(
