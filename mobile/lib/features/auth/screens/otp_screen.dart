@@ -71,9 +71,8 @@ class _OtpScreenState extends State<OtpScreen> {
     });
 
     try {
-      final result = await context.read<ApiClient>().verifyOtp(
-            phoneNumber: _phone,
-            requestId: _requestId,
+      final result = await context.read<ApiClient>().confirmClaim(
+            challengeId: _requestId,
             code: code,
           );
       if (!mounted) return;
@@ -82,7 +81,12 @@ class _OtpScreenState extends State<OtpScreen> {
       Navigator.pushNamedAndRemoveUntil(
         context,
         Routes.setup,
-        arguments: SetupArgs(setupToken: result.setupToken),
+        arguments: SetupArgs(
+          challengeId: _requestId,
+          phoneNumber: _phone,
+          claimType: result.claimType,
+          ecPhoneNumber: result.ecPhoneNumber,
+        ),
         (route) => false,
       );
     } on ApiException catch (exception) {
@@ -97,11 +101,11 @@ class _OtpScreenState extends State<OtpScreen> {
     setState(() => _resending = true);
 
     try {
-      final result = await context.read<ApiClient>().requestOtp(_phone);
+      final result = await context.read<ApiClient>().startClaim(_phone);
       if (!mounted) return;
 
       setState(() {
-        _requestId = result.requestId;
+        _requestId = result.challengeId;
         _codeError = null;
       });
       _startResendCountdown(result.resendAfter);

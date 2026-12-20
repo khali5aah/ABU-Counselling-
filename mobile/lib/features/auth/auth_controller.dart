@@ -4,6 +4,7 @@ import '../../core/api/api_client.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/models/auth_session.dart';
 import '../../core/models/user.dart';
+import '../../core/models/m3_auth_session.dart';
 
 enum AuthStatus { unknown, unauthenticated, authenticated }
 
@@ -14,6 +15,7 @@ class AuthController extends ChangeNotifier {
   final ApiClient? _api;
   AuthStatus status = AuthStatus.unknown;
   User? user;
+  String? accountType;
 
   Future<void> bootstrap() async {
     if (_api == null) {
@@ -39,6 +41,19 @@ class AuthController extends ChangeNotifier {
 
   void setSession(AuthSession session) {
     user = session.user;
+    accountType = 'student';
+    status = AuthStatus.authenticated;
+    notifyListeners();
+  }
+
+  void setM3Session(M3AuthSession session) {
+    accountType = session.accountType;
+    status = AuthStatus.authenticated;
+    notifyListeners();
+  }
+
+  void setAccountType(String type) {
+    accountType = type;
     status = AuthStatus.authenticated;
     notifyListeners();
   }
