@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../config/env.dart';
 import '../../../config/routes.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/api/api_exception.dart';
 import '../../../core/validation/validators.dart';
+import '../../../core/secuirty/key_service.dart';
+import '../../../core/storage/protected_number_storage.dart';
 import '../../../widgets/error_banner.dart';
 import '../../../widgets/primary_button.dart';
 import '../auth_controller.dart';
@@ -51,7 +54,7 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
       );
       _error = null;
     });
-    
+
     if (_usernameError != null ||
         _passwordError != null ||
         _confirmError != null) {
@@ -60,13 +63,37 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
 
     setState(() => _loading = true);
     try {
-      final session = await context.read<ApiClient>().setupAccount(
-            setupToken: widget.args.setupToken,
-            username: _usernameController.text.trim().toLowerCase(),
-            password: _passwordController.text,
-          );
+      final api = context.read<ApiClient>();
+      if (!Env.useMock) {
+        final keyService = PlatformKeyService();
+        if (!await keyService.isBiometricAvailable()) {
+          if (!mounted) return;
+          setState(() {
+            _error =
+                'Set up fingerprint or face unlock before creating your account.';
+          });
+          return;
+        }
+        await keyService.createDeviceKey();
+        await keyService.createApprovalKey();
+      }
+      await api.activateClaim(
+        challengeId: widget.args.challengeId,
+        username: _usernameController.text.trim().toLowerCase(),
+        password: _passwordController.text,
+        claimType: widget.args.claimType,
+      );
       if (!mounted) return;
-      context.read<AuthController>().setSession(session);
+      if (widget.args.claimType == 'student') {
+        await ProtectedNumberStorage().saveStudentNumbers(
+          ownNumber: widget.args.phoneNumber,
+          contactNumber: widget.args.ecPhoneNumber,
+        );
+        if (!mounted) return;
+        context.read<AuthController>().setAccountType('student');
+      } else {
+        context.read<AuthController>().setAccountType('emergency_contact');
+      }
       Navigator.pushNamedAndRemoveUntil(
         context,
         Routes.home,

@@ -5,6 +5,7 @@ import '../models/case_message.dart';
 import '../models/otp_results.dart';
 import '../models/user.dart';
 import '../storage/token_storage.dart';
+import '../models/m3_claim_models.dart';
 import 'api_client.dart';
 import 'api_exception.dart';
 
@@ -15,6 +16,7 @@ class MockApiClient implements ApiClient {
   final List<Map<String, dynamic>> _mockCases = [];
   final Map<String, List<CaseMessage>> _mockMessages = {};
   int _messageSeq = 0;
+  String _mockUsername = 'student1';
 
   static const _mockAccess = 'mock-access-token';
   static const _mockRefresh = 'mock-refresh-token';
@@ -26,6 +28,115 @@ class MockApiClient implements ApiClient {
   Future<void> _delay() => Future<void>.delayed(
         const Duration(milliseconds: 600),
       );
+
+  @override
+  Future<ClaimStartResult> startClaim(String phoneNumber) async {
+    await _delay();
+    if (phoneNumber == '+2348000000007') {
+      throw const ApiException(
+        statusCode: 404,
+        code: 'no_registration',
+        message: 'No registration found for this number. Please visit the counseling office.',
+      );
+    }
+    if (phoneNumber == '+2348000000009') {
+      throw const ApiException(
+        statusCode: 429,
+        code: 'rate_limited',
+        message: 'Too many requests. Please wait and try again.',
+      );
+    }
+    return const ClaimStartResult(
+      challengeId: '00000000-0000-4000-8000-000000000002',
+    );
+  }
+
+  @override
+  Future<ClaimConfirmResult> confirmClaim({
+    required String challengeId,
+    required String code,
+  }) async {
+    await _delay();
+    if (code == '123456') {
+      return const ClaimConfirmResult(
+        claimType: 'student',
+        ecPhoneNumber: '+2348000000002',
+      );
+    }
+    if (code == '999999') {
+      throw const ApiException(
+        statusCode: 423,
+        code: 'challenge_blocked',
+        message: 'Too many incorrect attempts. Request a new code.',
+      );
+    }
+    throw const ApiException(
+      statusCode: 400,
+      code: 'invalid_code',
+      message: 'The code is incorrect.',
+    );
+  }
+
+  @override
+  Future<void> activateClaim({
+    required String challengeId,
+    required String username,
+    required String password,
+    String? claimType,
+    String? sharePublicKey,
+  }) async {
+    await _delay();
+    if (username.trim().toLowerCase() == 'taken_user') {
+      throw const ApiException(
+        statusCode: 409,
+        code: 'duplicate',
+        message: 'Some details are already registered.',
+        fields: {
+          'username': ['This username is taken.'],
+        },
+      );
+    }
+    _mockUsername = username.trim().toLowerCase();
+    await _storage.save(access: _mockAccess, refresh: _mockRefresh);
+  }
+
+  @override
+  Future<void> linkExistingClaim(String challengeId) async {
+    await _delay();
+  }
+
+  @override
+  Future<M3LoginResult> loginM3({
+    required String username,
+    required String password,
+  }) async {
+    await _delay();
+    if (username != 'student1' || password != 'Password123!') {
+      throw const ApiException(
+        statusCode: 401,
+        code: 'invalid_credentials',
+        message: 'Incorrect username or password.',
+      );
+    }
+    _mockUsername = 'student1';
+    await _storage.save(access: _mockAccess, refresh: _mockRefresh);
+    return const M3LoginResult(
+      accessToken: _mockAccess,
+      accountType: 'student',
+      accountExpiryDate: '2027-12-31',
+    );
+  }
+
+  @override
+  Future<EcStatusResult> ecStatus() async {
+    await _delay();
+    return const EcStatusResult(status: 'pending');
+  }
+
+  @override
+  Future<void> ackEcStatus() async {
+    await _delay();
+  }
 
   @override
   Future<OtpRequestResult> requestOtp(String phoneNumber) async {
@@ -119,6 +230,7 @@ class MockApiClient implements ApiClient {
       refresh: _mockRefresh,
       user: _mockUser(username: username.trim().toLowerCase()),
     );
+    _mockUsername = username.trim().toLowerCase();
     await _storage.save(access: session.access, refresh: session.refresh);
     _hasVerifiedSetupToken = false;
     return session;
@@ -148,6 +260,7 @@ class MockApiClient implements ApiClient {
         dateJoined: DateTime.utc(2026, 10, 21, 9),
       ),
     );
+    _mockUsername = 'student1';
     await _storage.save(access: session.access, refresh: session.refresh);
     return session;
   }
@@ -166,7 +279,7 @@ class MockApiClient implements ApiClient {
       }
       await _storage.save(access: _mockAccess, refresh: _mockRefresh);
     }
-    return _mockUser(username: 'student1');
+    return _mockUser(username: _mockUsername);
   }
 
   @override
@@ -178,7 +291,7 @@ class MockApiClient implements ApiClient {
   @override
   Future<bool> hasSession() async {
     await _delay();
-    return await _storage.readRefresh() != null;
+    return await _storage.readAccess() != null;
   }
 
   @override

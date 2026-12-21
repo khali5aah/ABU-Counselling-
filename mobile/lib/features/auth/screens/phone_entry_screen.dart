@@ -107,7 +107,7 @@ class _PhoneEntryScreenState extends State<PhoneEntryScreen> {
 
     try {
       final result =
-          await context.read<ApiClient>().requestOtp(normalizedPhone);
+          await context.read<ApiClient>().startClaim(normalizedPhone);
       if (!mounted) return;
 
       Navigator.pushNamed(
@@ -115,10 +115,10 @@ class _PhoneEntryScreenState extends State<PhoneEntryScreen> {
         Routes.otp,
         arguments: OtpArgs(
           phoneNumber: normalizedPhone,
-          requestId: result.requestId,
-          resendAfter: result.resendAfter,
-          message: result.message,
-          isRegistrationCode: result.isRegistrationCode,
+          requestId: result.challengeId,
+          resendAfter: 60,
+          message: 'Enter the verification code sent to your phone.',
+          isRegistrationCode: true,
         ),
       );
     } on ApiException catch (exception) {
