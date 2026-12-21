@@ -7,6 +7,7 @@ from django.test import TransactionTestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from claims.models import Claim
 from common.protocols import SmsDeliveryError
 from officer.models import ClaimInsert, OfficerUser, RegistryPerson
 
@@ -118,8 +119,8 @@ class OfficerApiTests(TransactionTestCase):
         )
 
         self.assertEqual(response.status_code, 201, response.content)
-        claim = ClaimInsert.objects.using("officer").get(
-            type=ClaimInsert.ClaimType.REGISTRATION,
+        claim = Claim.objects.using("claims").get(
+            type=Claim.ClaimType.REGISTRATION,
             phone_number="+2348000000005",
         )
         self.assertGreater(claim.expires_at, timezone.now())
@@ -142,9 +143,9 @@ class OfficerApiTests(TransactionTestCase):
         self.assertFalse(response.json()["welcome_message_sent"])
         self.assertNotIn("claim_id", response.json())
         self.assertNotIn("claim_count", response.json())
-        self.assertEqual(ClaimInsert.objects.using("officer").count(), 2)
+        self.assertEqual(Claim.objects.using("claims").count(), 2)
         claims = list(
-            ClaimInsert.objects.using("officer").order_by("type")
+            Claim.objects.using("claims").order_by("type")
         )
         self.assertEqual(
             {claim.type for claim in claims},
