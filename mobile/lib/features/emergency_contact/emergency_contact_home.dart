@@ -46,20 +46,25 @@ class EmergencyContactHome extends StatelessWidget {
             ),
           ],
         ),
-        body: const SafeArea(
+        body: SafeArea(
           child: Center(
             child: Padding(
-              padding: EdgeInsets.all(24),
+              padding: const EdgeInsets.all(24),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
+                  const Text(
                     'You are registered as an emergency contact. '
                     'There is nothing for you to do right now.',
                     textAlign: TextAlign.center,
                   ),
-                  SizedBox(height: 32),
-                  // Future emergency-contact features belong here.
+                  const SizedBox(height: 24),
+                  TextButton(
+                    onPressed: () => Navigator.pushNamed(context, Routes.phone),
+                    child: const Text('Link another student'),
+                  ),
+                  const SizedBox(height: 32),
+                  const Text('Future emergency-contact features belong here.'),
                 ],
               ),
             ),
@@ -67,4 +72,3 @@ class EmergencyContactHome extends StatelessWidget {
         ),
       );
 }
-

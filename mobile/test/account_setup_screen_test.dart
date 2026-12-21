@@ -28,7 +28,7 @@ void main() {
             home: const AccountSetupScreen(
               args: SetupArgs(
                 challengeId: 'mock-challenge',
-                phoneNumber: '+2348031234567',
+                phoneNumber: '+2348000000001',
                 claimType: 'emergency_contact',
               ),
             ),
@@ -50,6 +50,49 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Mock setup complete'), findsOneWidget);
+    },
+    skip: !Env.useMock,
+  );
+
+  testWidgets(
+    'existing emergency contact links a claim without creating an account',
+    (tester) async {
+      final api = MockApiClient(InMemoryTokenStorage());
+      final authController = AuthController(api)
+        ..setAccountType('emergency_contact');
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<ApiClient>.value(value: api),
+            ChangeNotifierProvider<AuthController>.value(
+              value: authController,
+            ),
+          ],
+          child: MaterialApp(
+            home: const AccountSetupScreen(
+              args: SetupArgs(
+                challengeId: 'mock-challenge',
+                phoneNumber: '+2348000000002',
+                claimType: 'emergency_contact',
+              ),
+            ),
+            routes: {
+              Routes.home: (_) => const Scaffold(
+                    body: Text('Existing contact linked'),
+                  ),
+            },
+          ),
+        ),
+      );
+
+      expect(find.byType(TextField), findsNothing);
+      await tester.tap(find.text('Link claim'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 650));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Existing contact linked'), findsOneWidget);
     },
     skip: !Env.useMock,
   );

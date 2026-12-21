@@ -118,14 +118,12 @@ class _PhoneEntryScreenState extends State<PhoneEntryScreen> {
           requestId: result.challengeId,
           resendAfter: 60,
           message: 'Enter the verification code sent to your phone.',
-          isRegistrationCode: true,
         ),
       );
     } on ApiException catch (exception) {
       if (!mounted) return;
       setState(() {
-        _phoneError =
-            exception.fieldError('phone_number') ?? exception.message;
+        _phoneError = exception.fieldError('phone_number') ?? exception.message;
       });
     } finally {
       if (mounted) setState(() => _loading = false);
