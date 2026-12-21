@@ -1,3 +1,6 @@
+Status: resolved
+Resolution: Officer registration synchronously expires stale claims through the claims service before its officer-only insert transaction.
+
 # CCR 002: Expired claim versus officer insert-only permission
 
 ## Conflict

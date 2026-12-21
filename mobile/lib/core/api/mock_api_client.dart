@@ -20,7 +20,7 @@ class MockApiClient implements ApiClient {
 
   static const _mockAccess = 'mock-access-token';
   static const _mockRefresh = 'mock-refresh-token';
-  static const _registeredTestPhone = '+2348031234567';
+  static const _registeredTestPhone = '+2348000000001';
   static const _genericOtpMessage =
       'If this number is registered and not yet set up, a verification code has been sent by SMS.';
   bool _hasVerifiedSetupToken = false;
@@ -36,7 +36,8 @@ class MockApiClient implements ApiClient {
       throw const ApiException(
         statusCode: 404,
         code: 'no_registration',
-        message: 'No registration found for this number. Please visit the counseling office.',
+        message:
+            'No registration found for this number. Please visit the counseling office.',
       );
     }
     if (phoneNumber == '+2348000000009') {
@@ -59,7 +60,7 @@ class MockApiClient implements ApiClient {
     await _delay();
     if (code == '123456') {
       return const ClaimConfirmResult(
-        claimType: 'student',
+        claimType: 'registration',
         ecPhoneNumber: '+2348000000002',
       );
     }
@@ -89,11 +90,8 @@ class MockApiClient implements ApiClient {
     if (username.trim().toLowerCase() == 'taken_user') {
       throw const ApiException(
         statusCode: 409,
-        code: 'duplicate',
-        message: 'Some details are already registered.',
-        fields: {
-          'username': ['This username is taken.'],
-        },
+        code: 'username_taken',
+        message: 'This username is already taken.',
       );
     }
     _mockUsername = username.trim().toLowerCase();
@@ -141,7 +139,7 @@ class MockApiClient implements ApiClient {
   @override
   Future<OtpRequestResult> requestOtp(String phoneNumber) async {
     await _delay();
-    if (phoneNumber == '+2348000000429') {
+    if (phoneNumber == '+2348000000008') {
       throw const ApiException(
         statusCode: 429,
         code: 'rate_limited',
@@ -256,7 +254,7 @@ class MockApiClient implements ApiClient {
       user: User(
         id: '00000000-0000-4000-8000-0000000000aa',
         username: 'student1',
-        phoneNumber: '+2348031234567',
+        phoneNumber: '+2348000000001',
         dateJoined: DateTime.utc(2026, 10, 21, 9),
       ),
     );
@@ -348,7 +346,7 @@ class MockApiClient implements ApiClient {
   User _mockUser({required String username}) => User(
         id: '00000000-0000-4000-8000-0000000000aa',
         username: username,
-        phoneNumber: '+2348031234567',
+        phoneNumber: '+2348000000001',
         dateJoined: DateTime.utc(2026, 10, 21, 9),
       );
 }

@@ -60,8 +60,8 @@ class _OtpScreenState extends State<OtpScreen> {
 
   Future<void> _verifyOtp() async {
     final code = _codeController.text.trim();
-    if (code.isEmpty || code.length < 4) {
-      setState(() => _codeError = 'Please enter the verification code');
+    if (code.length != 6) {
+      setState(() => _codeError = 'Enter the six-digit verification code.');
       return;
     }
 
@@ -137,13 +137,15 @@ class _OtpScreenState extends State<OtpScreen> {
               maxLength: 6, // Restricts visual character length to 6
               inputFormatters: [
                 FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(6), // Strictly limits input to 6 digits
+                LengthLimitingTextInputFormatter(
+                    6), // Strictly limits input to 6 digits
               ],
               decoration: InputDecoration(
                 labelText: 'Verification Code',
                 errorText: _codeError,
                 errorMaxLines: 3,
-                counterText: '', // Hides the built-in character count indicator for a cleaner look
+                counterText:
+                    '', // Hides the built-in character count indicator for a cleaner look
               ),
             ),
             const SizedBox(height: 20),
@@ -159,9 +161,8 @@ class _OtpScreenState extends State<OtpScreen> {
             ),
             if (!_isRegistrationCode)
               TextButton(
-                onPressed: (_resendCountdown > 0 || _resending)
-                    ? null
-                    : _resendCode,
+                onPressed:
+                    (_resendCountdown > 0 || _resending) ? null : _resendCode,
                 child: Text(
                   _resending
                       ? 'Sending...'
