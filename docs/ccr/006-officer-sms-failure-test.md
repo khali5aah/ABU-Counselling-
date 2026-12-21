@@ -1,3 +1,6 @@
+Status: resolved
+Resolution: The officer delivery test now explicitly makes the SMS sender raise `SmsDeliveryError`.
+
 # CCR 006: Make officer delivery-failure test explicit
 
 ## Request

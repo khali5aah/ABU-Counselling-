@@ -1,3 +1,6 @@
+Status: resolved
+Resolution: `link-existing` is included in the default signed-path prefixes.
+
 # CCR 005: Apply request-signature middleware to `link-existing`
 
 ## Request

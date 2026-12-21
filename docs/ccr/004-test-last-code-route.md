@@ -1,3 +1,6 @@
+Status: resolved
+Resolution: The root test-code route is registered only when `DJANGO_ENV=test`.
+
 # CCR 004: Register the test-only claim-code route
 
 ## Request

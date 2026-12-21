@@ -23,6 +23,7 @@ from officer.models import (
 from common.errors import error_response
 from common.phone import InvalidPhoneNumber, normalize_phone_number
 from common.protocols import SmsDeliveryError
+from claims.services import expire_expired_claims
 
 
 SESSION_COOKIE = "officer_session"
@@ -288,6 +289,7 @@ class RegistrationCreateView(OfficerAPIView):
         if not serializer.is_valid():
             return _validation_error()
         values = serializer.validated_data
+        expire_expired_claims(skip_locked=False)
         now = timezone.now()
         claim_expiry = now + timedelta(days=7)
         pairing_value = secrets.token_hex(16) if values.get("emergency_contact") else None

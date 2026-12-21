@@ -1,3 +1,6 @@
+Status: resolved
+Resolution: The registration response includes `welcome_message_sent` so the officer UI can report a failed post-commit SMS without exposing claim details.
+
 # CCR 003: Welcome message result field
 
 ## Conflict

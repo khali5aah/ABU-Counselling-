@@ -206,6 +206,7 @@ SIGNED_PATH_PREFIXES = env_list(
     "SIGNED_PATH_PREFIXES",
     [
         "/api/v1/claims/activate/",
+        "/api/v1/claims/link-existing/",
         "/api/v1/auth/login/",
         "/api/v1/account/",
     ],

@@ -126,11 +126,9 @@ class ClaimFlowTests(TransactionTestCase):
         sender_message = get_sms_sender().messages[-1]
         self.assertEqual(sender_message.to_e164, phone_number)
         challenge_id = start.json()["challenge_id"]
-        code_response = last_code(
-            RequestFactory().get(
-                "/api/v1/_test/last-code/",
-                {"phone": phone_number},
-            )
+        code_response = self.client.get(
+            "/api/v1/_test/last-code/",
+            {"phone": phone_number},
         )
         self.assertEqual(code_response.status_code, 200)
         code = code_response.data["code"]
@@ -303,6 +301,59 @@ class ClaimFlowTests(TransactionTestCase):
         alert_body = alert_factory.return_value.send.call_args.args[1]
         self.assertNotIn(str(contact.id), alert_body)
         self.assertNotIn(CONTACT_PHONE, alert_body)
+
+    def test_expiry_preserves_contact_with_another_pending_pairing(self):
+        expired_pairing = "44444444444444444444444444444444"
+        pending_pairing = "55555555555555555555555555555555"
+        contact = User.objects.using("claims").create(
+            id=uuid.uuid4(),
+            username="contact_04",
+            password="!",
+            type=User.AccountType.EMERGENCY_CONTACT,
+        )
+        KeyListEntry.objects.using("claims").create(
+            account_id=contact.id,
+            public_key=SHARE_KEY,
+            active=True,
+        )
+        PendingPairing.objects.using("claims").bulk_create(
+            [
+                PendingPairing(
+                    account_id=contact.id,
+                    pairing_value=expired_pairing,
+                ),
+                PendingPairing(
+                    account_id=contact.id,
+                    pairing_value=pending_pairing,
+                ),
+            ],
+        )
+        self.make_claim(
+            STUDENT_PHONE,
+            pairing_value=expired_pairing,
+            expires_at=timezone.now() - timedelta(seconds=1),
+        )
+
+        call_command("expire_claims")
+
+        self.assertTrue(User.objects.using("claims").filter(pk=contact.id).exists())
+        self.assertTrue(
+            KeyListEntry.objects.using("claims")
+            .filter(account_id=contact.id)
+            .exists()
+        )
+        self.assertTrue(
+            PendingPairing.objects.using("claims").filter(
+                account_id=contact.id,
+                pairing_value=pending_pairing,
+            ).exists()
+        )
+        self.assertFalse(
+            PendingPairing.objects.using("claims").filter(
+                account_id=contact.id,
+                pairing_value=expired_pairing,
+            ).exists()
+        )
 
     def test_t6_link_existing_reuses_contact_account_and_key(self):
         pairing = "33333333333333333333333333333333"
@@ -500,11 +551,10 @@ class ClaimFlowTests(TransactionTestCase):
             {"phone_number": STUDENT_PHONE},
             format="json",
         )
-        request = RequestFactory().get(
+        response = self.client.get(
             "/api/v1/_test/last-code/",
             {"phone": STUDENT_PHONE},
         )
-        response = last_code(request)
 
         self.assertEqual(response.status_code, 200)
         self.assertRegex(response.data["code"], r"^[0-9]{6}$")

@@ -73,6 +73,7 @@ def main():
         [
             ("read claim", "SELECT * FROM public.claim LIMIT 0"),
             ("delete claim", "EXPLAIN DELETE FROM public.claim WHERE false"),
+            ("update claim name", "UPDATE public.claim SET name = NULL WHERE false"),
             ("read platform account", "SELECT * FROM public.account LIMIT 0"),
         ],
     )
@@ -83,9 +84,12 @@ def main():
             ("read claim", "SELECT * FROM public.claim LIMIT 0"),
             ("delete claim", "EXPLAIN DELETE FROM public.claim WHERE false"),
             ("read account", "SELECT * FROM public.account LIMIT 0"),
+            ("lock claim row", "SELECT * FROM public.claim WHERE false FOR UPDATE"),
+            ("update unused claim name", "UPDATE public.claim SET name = NULL WHERE false"),
         ],
         [
             ("read registry", "SELECT * FROM public.registry_person LIMIT 0"),
+            ("update claim phone", "UPDATE public.claim SET phone_number = '+2348000000001' WHERE false"),
         ],
     )
     check_role(

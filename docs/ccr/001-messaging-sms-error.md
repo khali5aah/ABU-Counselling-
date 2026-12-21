@@ -1,3 +1,6 @@
+Status: resolved
+Resolution: The Mailpit and memory senders implement the shared protocol and raise `SmsDeliveryError` on delivery failure.
+
 # CCR 001: Messaging delivery error contract
 
 ## Request

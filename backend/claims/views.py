@@ -10,6 +10,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from rest_framework import serializers, status
+from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -524,6 +525,7 @@ class LinkExistingClaimView(APIView):
         return Response(status=status.HTTP_200_OK)
 
 
+@api_view(["GET"])
 def last_code(request):
     if settings.DJANGO_ENV != "test":
         return error_response("not_found", "Not found.", status.HTTP_404_NOT_FOUND)
