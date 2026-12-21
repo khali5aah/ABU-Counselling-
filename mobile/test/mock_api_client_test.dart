@@ -29,6 +29,20 @@ void main() {
     );
   });
 
+  test('claim activation persists a mock session for the new account',
+      () async {
+    await api.activateClaim(
+      challengeId: 'challenge',
+      username: 'Amina_B',
+      password: 'S3cure!pass',
+      claimType: 'student',
+    );
+
+    expect(await storage.readAccess(), 'mock-access-token');
+    expect(await storage.readRefresh(), 'mock-refresh-token');
+    expect((await api.me()).username, 'amina_b');
+  });
+
   test('verification mock codes follow the contract scenarios', () async {
     expect(
       (await api.verifyOtp(

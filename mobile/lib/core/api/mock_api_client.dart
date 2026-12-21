@@ -16,6 +16,7 @@ class MockApiClient implements ApiClient {
   final List<Map<String, dynamic>> _mockCases = [];
   final Map<String, List<CaseMessage>> _mockMessages = {};
   int _messageSeq = 0;
+  String _mockUsername = 'student1';
 
   static const _mockAccess = 'mock-access-token';
   static const _mockRefresh = 'mock-refresh-token';
@@ -85,6 +86,18 @@ class MockApiClient implements ApiClient {
     String? sharePublicKey,
   }) async {
     await _delay();
+    if (username.trim().toLowerCase() == 'taken_user') {
+      throw const ApiException(
+        statusCode: 409,
+        code: 'duplicate',
+        message: 'Some details are already registered.',
+        fields: {
+          'username': ['This username is taken.'],
+        },
+      );
+    }
+    _mockUsername = username.trim().toLowerCase();
+    await _storage.save(access: _mockAccess, refresh: _mockRefresh);
   }
 
   @override
@@ -105,7 +118,8 @@ class MockApiClient implements ApiClient {
         message: 'Incorrect username or password.',
       );
     }
-    await _storage.save(access: _mockAccess, refresh: '');
+    _mockUsername = 'student1';
+    await _storage.save(access: _mockAccess, refresh: _mockRefresh);
     return const M3LoginResult(
       accessToken: _mockAccess,
       accountType: 'student',
@@ -216,6 +230,7 @@ class MockApiClient implements ApiClient {
       refresh: _mockRefresh,
       user: _mockUser(username: username.trim().toLowerCase()),
     );
+    _mockUsername = username.trim().toLowerCase();
     await _storage.save(access: session.access, refresh: session.refresh);
     _hasVerifiedSetupToken = false;
     return session;
@@ -245,6 +260,7 @@ class MockApiClient implements ApiClient {
         dateJoined: DateTime.utc(2026, 10, 21, 9),
       ),
     );
+    _mockUsername = 'student1';
     await _storage.save(access: session.access, refresh: session.refresh);
     return session;
   }
@@ -263,7 +279,7 @@ class MockApiClient implements ApiClient {
       }
       await _storage.save(access: _mockAccess, refresh: _mockRefresh);
     }
-    return _mockUser(username: 'student1');
+    return _mockUser(username: _mockUsername);
   }
 
   @override

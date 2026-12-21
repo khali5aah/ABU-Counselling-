@@ -18,7 +18,7 @@ import LocalAuthentication
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-    guard let messenger = engineBridge.applicationRegistrar?.messenger() else { return }
+    let messenger = engineBridge.applicationRegistrar.messenger()
     let channel = FlutterMethodChannel(name: channelName, binaryMessenger: messenger)
     channel.setMethodCallHandler { [weak self] call, result in
       self?.handle(call, result: result)
@@ -53,13 +53,8 @@ import LocalAuthentication
   }
 
   private func createKey(tag: Data, authenticated: Bool) throws -> SecKey {
-    if let existing = SecKeyCopyMatching([
-      kSecClass: kSecClassKey,
-      kSecAttrApplicationTag: tag,
-      kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom,
-      kSecReturnRef: true
-    ] as CFDictionary, nil) {
-      return existing as! SecKey
+    if let existing = privateKey(tag: tag) {
+      return existing
     }
 
     var attributes: [String: Any] = [

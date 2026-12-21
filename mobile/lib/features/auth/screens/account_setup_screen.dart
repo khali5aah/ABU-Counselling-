@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../config/env.dart';
 import '../../../config/routes.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/api/api_exception.dart';
@@ -53,7 +54,7 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
       );
       _error = null;
     });
-    
+
     if (_usernameError != null ||
         _passwordError != null ||
         _confirmError != null) {
@@ -63,23 +64,25 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
     setState(() => _loading = true);
     try {
       final api = context.read<ApiClient>();
-      final keyService = PlatformKeyService();
-      if (!await keyService.isBiometricAvailable()) {
-        if (!mounted) return;
-        setState(() {
-          _error =
-              'Set up fingerprint or face unlock before creating your account.';
-        });
-        return;
+      if (!Env.useMock) {
+        final keyService = PlatformKeyService();
+        if (!await keyService.isBiometricAvailable()) {
+          if (!mounted) return;
+          setState(() {
+            _error =
+                'Set up fingerprint or face unlock before creating your account.';
+          });
+          return;
+        }
+        await keyService.createDeviceKey();
+        await keyService.createApprovalKey();
       }
-      await keyService.createDeviceKey();
-      await keyService.createApprovalKey();
       await api.activateClaim(
-            challengeId: widget.args.challengeId,
-            username: _usernameController.text.trim().toLowerCase(),
-            password: _passwordController.text,
-            claimType: widget.args.claimType,
-          );
+        challengeId: widget.args.challengeId,
+        username: _usernameController.text.trim().toLowerCase(),
+        password: _passwordController.text,
+        claimType: widget.args.claimType,
+      );
       if (!mounted) return;
       if (widget.args.claimType == 'student') {
         await ProtectedNumberStorage().saveStudentNumbers(
@@ -89,8 +92,7 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
         if (!mounted) return;
         context.read<AuthController>().setAccountType('student');
       } else {
-        context.read<AuthController>()
-            .setAccountType('emergency_contact');
+        context.read<AuthController>().setAccountType('emergency_contact');
       }
       Navigator.pushNamedAndRemoveUntil(
         context,
