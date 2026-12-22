@@ -58,6 +58,7 @@ SELECT to_regclass('public.claim') IS NOT NULL AS claim_table_exists \gset
 \if :claim_table_exists
 GRANT INSERT ON claim TO officer_app;
 GRANT SELECT, DELETE ON claim TO claim_step;
+GRANT UPDATE (name) ON claim TO claim_step;
 \endif
 
 SELECT (

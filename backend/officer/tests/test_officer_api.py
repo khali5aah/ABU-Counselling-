@@ -1,15 +1,20 @@
+import uuid
 from datetime import date, timedelta
+from unittest.mock import patch
 
 from django.db import connections
 from django.test import TransactionTestCase, override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
+from claims.models import Claim
+from common.protocols import SmsDeliveryError
 from officer.models import ClaimInsert, OfficerUser, RegistryPerson
 
 
 @override_settings(COOKIE_SECURE=False)
 class OfficerApiTests(TransactionTestCase):
-    databases = {"default", "officer", "migrator"}
+    databases = {"default", "claims", "officer", "migrator"}
 
     def setUp(self):
         with connections["migrator"].cursor() as cursor:
@@ -100,7 +105,52 @@ class OfficerApiTests(TransactionTestCase):
         )
         self.assertEqual(RegistryPerson.objects.using("officer").count(), 1)
 
+    def test_expired_claim_is_replaced_before_officer_registration(self):
+        ClaimInsert.objects.using("officer").create(
+            id=uuid.uuid4(),
+            type=ClaimInsert.ClaimType.REGISTRATION,
+            phone_number="+2348000000005",
+            expires_at=timezone.now() - timedelta(seconds=1),
+        )
+
+        response = self._register(phone_number="+2348000000005", student_id="TEST016")
+
+        self.assertEqual(response.status_code, 201, response.content)
+        claim = Claim.objects.using("claims").get(
+            type=Claim.ClaimType.REGISTRATION,
+            phone_number="+2348000000005",
+        )
+        self.assertGreater(claim.expires_at, timezone.now())
+
     def test_registration_with_contact_creates_paired_claims(self):
+        with patch("messaging.get_sms_sender") as sender_factory:
+            sender_factory.return_value.send.side_effect = SmsDeliveryError(
+                "delivery failed"
+            )
+            response = self._register(
+                phone_number="+2348000000003",
+                student_id="TEST003",
+                emergency_contact={
+                    "name": "Test Contact",
+                    "phone_number": "+2348000000004",
+                    "explained_to_student": True,
+                },
+            )
+        self.assertEqual(response.status_code, 201)
+        self.assertFalse(response.json()["welcome_message_sent"])
+        self.assertNotIn("claim_id", response.json())
+        self.assertNotIn("claim_count", response.json())
+        self.assertEqual(Claim.objects.using("claims").count(), 2)
+        claims = list(
+            Claim.objects.using("claims").order_by("type")
+        )
+        self.assertEqual(
+            {claim.type for claim in claims},
+            {"registration", "emergency_contact"},
+        )
+        self.assertEqual(len({claim.pairing_value for claim in claims}), 1)
+
+    def test_registration_with_contact_creates_paired_officer_claim_inserts(self):
         response = self._register(
             phone_number="08012345678",
             student_id="TEST003",
@@ -111,13 +161,8 @@ class OfficerApiTests(TransactionTestCase):
             },
         )
         self.assertEqual(response.status_code, 201)
-        self.assertFalse(response.json()["welcome_message_sent"])
-        self.assertNotIn("claim_id", response.json())
-        self.assertNotIn("claim_count", response.json())
         self.assertEqual(ClaimInsert.objects.using("officer").count(), 2)
-        claims = list(
-            ClaimInsert.objects.using("officer").order_by("type")
-        )
+        claims = list(ClaimInsert.objects.using("officer").order_by("type"))
         self.assertEqual(
             {claim.type for claim in claims},
             {"registration", "emergency_contact"},

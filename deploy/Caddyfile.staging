@@ -1,4 +1,7 @@
 :80 {
+	@downloads path /downloads/
+	redir @downloads /downloads/chdc-e-counselling.apk 302
+
 	@api path /api/* /officer/api/*
 	handle @api {
 		reverse_proxy backend:8000
@@ -6,9 +9,14 @@
 
 	import /etc/caddy/dev-only/Caddyfile.snippet
 
-	handle {
+	@known_web_paths path / /login /logout /register /registered /registry /registry/* /downloads /downloads/* /download-app /download-app/ /assets/*
+	handle @known_web_paths {
 		root * /srv/web
 		try_files {path} /index.html
 		file_server
+	}
+
+	handle {
+		redir * /login 302
 	}
 }

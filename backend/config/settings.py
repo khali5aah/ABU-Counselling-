@@ -1,5 +1,4 @@
 import os
-from datetime import timedelta
 from pathlib import Path
 
 import corsheaders
@@ -10,7 +9,7 @@ from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 if not os.getenv("DJANGO_SECRET_KEY"):
-    load_dotenv(BASE_DIR / ".env", override=False)
+    load_dotenv(BASE_DIR.parent / ".env", override=False)
 
 
 def env_bool(name, default=False):
@@ -32,59 +31,70 @@ if not SECRET_KEY:
     raise ImproperlyConfigured("DJANGO_SECRET_KEY is required.")
 
 DEBUG = env_bool("DJANGO_DEBUG", False)
-ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS")
+SERVER_HOST = os.getenv("SERVER_HOST", "localhost")
+ALLOWED_HOSTS = list(dict.fromkeys(env_list("DJANGO_ALLOWED_HOSTS") + [SERVER_HOST]))
 
 INSTALLED_APPS = [
-    "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
-    "django.contrib.sessions",
-    "django.contrib.messages",
     "django.contrib.staticfiles",
     "rest_framework",
-    "rest_framework_simplejwt.token_blacklist",
     "corsheaders",
     "drf_spectacular",
     "apps.common",
     "apps.registrations",
     "apps.authentication",
-    "apps.cases",
+    "claims.apps.ClaimsConfig",
+    "messaging.apps.MessagingConfig",
+    "officer.apps.OfficerConfig",
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
-    "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
-    "django.contrib.auth.middleware.AuthenticationMiddleware",
-    "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "config.middleware.RequestSignatureMiddleware",
 ]
 
 DB_ENGINE = os.getenv("DB_ENGINE", "postgres").strip().lower()
 
 if DB_ENGINE == "sqlite":
+    sqlite_path = os.getenv("SQLITE_PATH", str(BASE_DIR / "db.sqlite3"))
     DATABASES = {
-        "default": {
+        alias: {
             "ENGINE": "django.db.backends.sqlite3",
-            "NAME": os.getenv("SQLITE_PATH", str(BASE_DIR / "db.sqlite3")),
+            "NAME": sqlite_path,
         }
+        for alias in ("platform", "claims", "officer", "migrator")
     }
 else:
-    DATABASES = {
-        "default": {
+    database_name = os.getenv("DB_NAME", os.getenv("POSTGRES_DB", "chdc"))
+    database_host = os.getenv("DB_HOST", os.getenv("POSTGRES_HOST", "localhost"))
+    database_port = os.getenv("DB_PORT", os.getenv("POSTGRES_PORT", "5432"))
+    DATABASES = {}
+    for alias, role in (
+        ("platform", "COUNSELING_APP"),
+        ("claims", "CLAIM_STEP"),
+        ("officer", "OFFICER_APP"),
+        ("migrator", "MIGRATOR"),
+    ):
+        DATABASES[alias] = {
             "ENGINE": "django.db.backends.postgresql",
-            "NAME": os.getenv("DB_NAME", os.getenv("POSTGRES_DB", "crownbird")),
-            "USER": os.getenv("DB_USER", os.getenv("POSTGRES_USER", "crownbird")),
-            "PASSWORD": os.getenv(
-                "DB_PASSWORD", os.getenv("POSTGRES_PASSWORD", "crownbird")
-            ),
-            "HOST": os.getenv("DB_HOST", os.getenv("POSTGRES_HOST", "localhost")),
-            "PORT": os.getenv("DB_PORT", os.getenv("POSTGRES_PORT", "5432")),
+            "NAME": database_name,
+            "USER": os.getenv(f"{role}_DB_USER", role.lower()),
+            "PASSWORD": os.getenv(f"{role}_DB_PASSWORD", ""),
+            "HOST": database_host,
+            "PORT": database_port,
         }
-    }
+
+DATABASES["default"] = {**DATABASES["migrator"]}
+for alias in ("platform", "claims", "officer", "migrator"):
+    DATABASES[alias].setdefault("TEST", {})["MIRROR"] = "default"
+
+DATABASE_ROUTERS = ["config.db_router.ExplicitDatabaseRouter"]
 
 AUTH_USER_MODEL = "authentication.User"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -121,8 +131,8 @@ TEMPLATES = [
 
 CACHES = {
     "default": {
-        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
-        "LOCATION": "django_cache",
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "chdc-m3",
     }
 }
 
@@ -138,19 +148,17 @@ THROTTLE_SETUP = os.getenv("THROTTLE_SETUP", "10/minute")
 THROTTLE_LOGIN = os.getenv("THROTTLE_LOGIN", "10/minute")
 
 REST_FRAMEWORK = {
-    "DEFAULT_AUTHENTICATION_CLASSES": [
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
-    ],
     "DEFAULT_PERMISSION_CLASSES": [
-        "rest_framework.permissions.IsAuthenticated",
+        "rest_framework.permissions.AllowAny",
     ],
+    "DEFAULT_AUTHENTICATION_CLASSES": [],
     "DEFAULT_RENDERER_CLASSES": [
         "rest_framework.renderers.JSONRenderer",
     ],
     "DEFAULT_PARSER_CLASSES": [
         "rest_framework.parsers.JSONParser",
     ],
-    "EXCEPTION_HANDLER": "apps.common.exceptions.api_exception_handler",
+    "EXCEPTION_HANDLER": "common.errors.api_exception_handler",
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_THROTTLE_CLASSES": [],
     "DEFAULT_THROTTLE_RATES": {
@@ -164,62 +172,50 @@ REST_FRAMEWORK = {
     },
 }
 
-SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=int(os.getenv("JWT_ACCESS_MINUTES", "15"))),
-    "REFRESH_TOKEN_LIFETIME": timedelta(days=int(os.getenv("JWT_REFRESH_DAYS", "7"))),
-    "ROTATE_REFRESH_TOKENS": True,
-    "BLACKLIST_AFTER_ROTATION": True,
-    "UPDATE_LAST_LOGIN": True,
-    "AUTH_HEADER_TYPES": ("Bearer",),
-    "USER_ID_FIELD": "id",
-    "USER_ID_CLAIM": "user_id",
-}
-
 SPECTACULAR_SETTINGS = {
     "TITLE": "CHDC E-Counselling API",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
 }
 
-OTP_PROVIDER = os.getenv("OTP_PROVIDER", "console").lower()
-DEMO_SIGNUP_CODES_ENABLED = env_bool("DEMO_SIGNUP_CODES_ENABLED", False)
-OTP_DEV_CODE = os.getenv("OTP_DEV_CODE", "123456")
-OTP_DEV_TEST_PHONES = tuple(env_list("OTP_DEV_TEST_PHONES"))
-OTP_TTL_SECONDS = int(os.getenv("OTP_TTL_SECONDS", "300"))
-PASSWORD_RESET_OTP_TTL_SECONDS = 15 * 60
-OTP_MAX_ATTEMPTS = int(os.getenv("OTP_MAX_ATTEMPTS", "10"))
-OTP_RESEND_COOLDOWN_SECONDS = int(os.getenv("OTP_RESEND_COOLDOWN_SECONDS", "60"))
-OTP_MAX_REQUESTS_PER_PHONE_PER_HOUR = int(os.getenv("OTP_MAX_REQUESTS_PER_PHONE_PER_HOUR", "10"))
-SETUP_TOKEN_TTL_SECONDS = int(os.getenv("SETUP_TOKEN_TTL_SECONDS", "900"))
-TERMII_API_KEY = os.getenv("TERMII_API_KEY", "")
-TERMII_SENDER_ID = os.getenv("TERMII_SENDER_ID", "")
-TERMII_BASE_URL = os.getenv("TERMII_BASE_URL", "https://api.ng.termii.com/api/sms/send")
-TERMII_CHANNEL = os.getenv("TERMII_CHANNEL", "dnd")
-SENDAR_API_KEY = os.getenv("SENDAR_API_KEY", "")
-SENDAR_SENDER_ID = os.getenv("SENDAR_SENDER_ID", "")
-SENDAR_BASE_URL = os.getenv("SENDAR_BASE_URL", "https://sms-submit.sendar.io")
-SENDAR_WALLET_TYPE = os.getenv("SENDAR_WALLET_TYPE", "transactional")
+DJANGO_ENV = os.getenv("DJANGO_ENV", "development").lower()
+COOKIE_SECURE = env_bool("COOKIE_SECURE", True)
+if not COOKIE_SECURE and DJANGO_ENV not in {"test", "development", "staging"}:
+    raise ImproperlyConfigured("COOKIE_SECURE=false is not allowed in production.")
 
-if OTP_PROVIDER == "console" and not DEBUG:
-    raise ImproperlyConfigured("Console OTP provider is only allowed when DJANGO_DEBUG=true")
-if DEMO_SIGNUP_CODES_ENABLED and DEBUG:
-    raise ImproperlyConfigured(
-        "DEMO_SIGNUP_CODES_ENABLED requires DJANGO_DEBUG=false."
-    )
-if OTP_PROVIDER == "demo" and not DEMO_SIGNUP_CODES_ENABLED:
-    raise ImproperlyConfigured(
-        "The demo OTP provider requires DEMO_SIGNUP_CODES_ENABLED=true."
-    )
-if OTP_PROVIDER == "termii" and (not TERMII_API_KEY or not TERMII_SENDER_ID):
-    raise ImproperlyConfigured("TERMII credentials are required when OTP_PROVIDER=termii")
-if OTP_PROVIDER == "sendar" and (not SENDAR_API_KEY or not SENDAR_SENDER_ID):
-    raise ImproperlyConfigured(
-        "SENDAR_API_KEY and SENDAR_SENDER_ID are required when OTP_PROVIDER=sendar"
-    )
-if OTP_PROVIDER not in {"console", "demo", "termii", "sendar"}:
-    raise ImproperlyConfigured(
-        "OTP_PROVIDER must be 'console', 'demo', 'termii', or 'sendar'."
-    )
+SMS_BACKEND = os.getenv("SMS_BACKEND", "memory")
+ALERT_BACKEND = os.getenv("ALERT_BACKEND", "smtp")
+if DJANGO_ENV == "production" and SMS_BACKEND == "mailbox":
+    raise ImproperlyConfigured("SMS_BACKEND=mailbox is not allowed in production.")
+
+EMAIL_HOST = os.getenv("EMAIL_HOST", "localhost")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "1025"))
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", False)
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "platform@platform.test")
+ADMIN_ALERT_EMAIL = os.getenv("ADMIN_ALERT_EMAIL", "admin@platform.test")
+
+HMAC_CODE_SECRET = os.getenv("HMAC_CODE_SECRET")
+if HMAC_CODE_SECRET is None and DJANGO_ENV in {"test", "development"}:
+    HMAC_CODE_SECRET = SECRET_KEY
+if not HMAC_CODE_SECRET:
+    raise ImproperlyConfigured("HMAC_CODE_SECRET is required.")
+
+SIGNED_PATH_PREFIXES = env_list(
+    "SIGNED_PATH_PREFIXES",
+    [
+        "/api/v1/claims/activate/",
+        "/api/v1/claims/link-existing/",
+        "/api/v1/auth/login/",
+        "/api/v1/account/",
+    ],
+)
+
+PASSWORD_HASHERS = [
+    "django.contrib.auth.hashers.Argon2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",
+]
 
 LOGGING = {
     "version": 1,
@@ -229,13 +225,25 @@ LOGGING = {
             "format": "%(asctime)s %(levelname)s %(name)s %(message)s",
         }
     },
-    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "verbose"}},
+    "filters": {
+        "no-sensitive-request-data": {
+            "()": "config.logging.NoSensitiveRequestFilter",
+        }
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "verbose",
+            "filters": ["no-sensitive-request-data"],
+        }
+    },
     "root": {"handlers": ["console"], "level": "INFO"},
-    "loggers": {"chdc": {"handlers": ["console"], "level": "INFO", "propagate": False}},
+    "loggers": {
+        "chdc": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "django.request": {"handlers": ["console"], "level": "WARNING", "propagate": False},
+        "django.server": {"handlers": [], "propagate": False},
+    },
 }
-
-if not DEBUG:
-    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"

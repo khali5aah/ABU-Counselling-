@@ -10,7 +10,7 @@ import '../features/cases/models/case_model.dart';
 import '../features/cases/screens/case_chat_screen.dart';
 import '../features/cases/screens/case_details_screen.dart';
 import '../features/cases/screens/create_case_screen.dart';
-import '../features/navigation/main_tab_screen.dart';
+import '../features/home/home_router.dart';
 
 class Routes {
   static const splash = '/';
@@ -43,7 +43,7 @@ class Routes {
           builder: (_) => const CreateCaseScreen(),
         );
       case home:
-        return MaterialPageRoute(builder: (_) => const MainTabScreen());
+        return MaterialPageRoute(builder: (_) => const HomeRouter());
       case caseDetails:
         final caseData = _normalizeCaseData(settings.arguments);
         return MaterialPageRoute(
@@ -133,6 +133,14 @@ class OtpArgs {
 }
 
 class SetupArgs {
-  const SetupArgs({required this.setupToken});
-  final String setupToken;
+  const SetupArgs({
+    required this.challengeId,
+    required this.phoneNumber,
+    required this.claimType,
+    this.ecPhoneNumber,
+  });
+  final String challengeId;
+  final String phoneNumber;
+  final String claimType;
+  final String? ecPhoneNumber;
 }

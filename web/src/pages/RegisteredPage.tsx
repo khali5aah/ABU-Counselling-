@@ -1,54 +1,63 @@
-import { Navigate, useLocation } from 'react-router-dom'
 import { config } from '../config'
-import { DevOtpPanel } from '../components/DevOtpPanel'
-import { formatNgPhone } from '../lib/phone'
-import type { RegistrationResponse } from '../api/types'
 
 export function RegisteredPage() {
-  const location = useLocation()
-  const registration = location.state as RegistrationResponse | null
-  if (!registration) return <Navigate to="/register" replace />
-
-  const phone = formatNgPhone(registration.phone_number)
   return (
-    <main className="page-shell confirmation-shell">
-      <section className="form-panel confirmation-panel" aria-labelledby="page-title">
-        <header className="brand-header compact-header">
-          <div className="brand-mark" aria-hidden="true">C</div>
-          <div><p className="eyebrow">CHDC STUDENT PORTAL</p><h1>CHDC E-Counselling</h1></div>
-        </header>
-        <div className="success-mark" aria-hidden="true">✓</div>
-        <p className="eyebrow success-eyebrow">REGISTRATION COMPLETE</p>
-        <h2 id="page-title">You're registered, {registration.first_name}!</h2>
-        <p className="confirmation-intro">Your details are ready. Continue setup in the CHDC E-Counselling mobile app.</p>
-
-        <dl className="summary-list">
-          <div><dt>Name</dt><dd>{registration.first_name} {registration.last_name}</dd></div>
-          <div><dt>Matric number</dt><dd>{registration.matric_number}</dd></div>
-          <div><dt>Phone number</dt><dd>{phone}</dd></div>
-        </dl>
-
-        <section className="next-steps" aria-labelledby="steps-title">
-          <div className="section-heading compact-section-heading">
-            <span className="section-index">02</span>
-            <div><h3 id="steps-title">Next steps</h3><p>Finish setup on your phone.</p></div>
+    <main className="page-shell registered-shell">
+      <section className="form-panel registered-panel" aria-labelledby="page-title">
+        <header className="registered-header">
+          <div className="registered-app-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <rect x="6.5" y="2.75" width="11" height="18.5" rx="2.25" />
+              <path d="M10 5.75h4M10.5 18.25h3" />
+            </svg>
           </div>
+          <p className="eyebrow">CHDC E-COUNSELLING</p>
+          <h1 id="page-title">Get started</h1>
+          <p className="registered-intro">
+            Your registration is ready. Install the app and confirm your phone number within 7 days.
+          </p>
+          <a
+            className="button button-primary registered-download"
+            href={config.appDownloadUrl || '/downloads/chdc-e-counselling.apk'}
+            download="chdc-e-counselling.apk"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none">
+              <path d="M12 3.75v11.5m0 0l4-4m-4 4l-4-4M4.75 16.25v3A1.75 1.75 0 006.5 21h11a1.75 1.75 0 001.75-1.75v-3" />
+            </svg>
+            <span>Download Android app</span>
+          </a>
+          <p className="registered-download-note">Android APK · Use on your Android phone</p>
+        </header>
+
+        <section className="registered-steps" aria-labelledby="next-steps-title">
+          <h2 id="next-steps-title">What to do next</h2>
           <ol>
             <li>
-              <a className="button button-primary download-button" href={config.appDownloadUrl || '/download-app/'}>Download App (APK) <span aria-hidden="true">↗</span></a>
+              <span aria-hidden="true">01</span>
+              <div>
+                <h3>Install the app</h3>
+                <p>Download the Android app using the button above and open it on your phone.</p>
+              </div>
             </li>
-            <li><span>Open the app and tap “Set up my account”.</span></li>
-            <li><span>Enter this phone number: <strong>{phone}</strong></span></li>
             <li>
-              {registration.signup_code
-                ? <span>Enter this 6-digit code in the app, then choose a username and password: <strong className="signup-code">{registration.signup_code}</strong></span>
-                : <span>Enter the 6-digit SMS code, then choose a username and password.</span>}
+              <span aria-hidden="true">02</span>
+              <div>
+                <h3>Confirm your number</h3>
+                <p>Use the phone number registered for you by the counseling office.</p>
+              </div>
+            </li>
+            <li>
+              <span aria-hidden="true">03</span>
+              <div>
+                <h3>Create your sign-in</h3>
+                <p>Choose your username and password in the app on your own phone.</p>
+              </div>
             </li>
           </ol>
-          {registration.signup_code && <p className="expiry-note">This code is one-time-use and expires 15 minutes after registration. Save it before leaving this page.</p>}
-          {!registration.signup_code && config.showDevOtp && !config.useMock && <DevOtpPanel phoneNumber={registration.phone_number} />}
-          {!registration.signup_code && <p className="expiry-note">Keep this phone with you — the code expires in 5 minutes.</p>}
         </section>
+        <p className="registered-expiry-note">
+          Your registration link is available for 7 days. If you need help, contact the counseling office.
+        </p>
       </section>
     </main>
   )

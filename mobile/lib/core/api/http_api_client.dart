@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:http/http.dart' as http;
+import 'package:cryptography/cryptography.dart';
 
 import '../../config/env.dart';
 import '../models/auth_session.dart';
@@ -10,15 +12,22 @@ import '../models/case_message.dart';
 import '../models/otp_results.dart';
 import '../models/user.dart';
 import '../storage/token_storage.dart';
+import '../models/m3_claim_models.dart';
+import '../secuirty/key_service.dart';
 import 'api_client.dart';
 import 'api_exception.dart';
 
 class HttpApiClient implements ApiClient {
-  HttpApiClient(this._storage, {http.Client? client})
-      : _client = client ?? http.Client();
+  HttpApiClient(
+    this._storage, {
+    http.Client? client,
+    KeyService? keyService,
+  })  : _client = client ?? http.Client(),
+        _keyService = keyService ?? PlatformKeyService();
 
   final TokenStorage _storage;
   final http.Client _client;
+  final KeyService _keyService;
   Future<void>? _refreshFuture;
 
   static const _headers = {
@@ -95,6 +104,84 @@ class HttpApiClient implements ApiClient {
     return decoded;
   }
 
+  String _hex(List<int> bytes) =>
+      bytes.map((byte) => byte.toRadixString(16).padLeft(2, '0')).join();
+
+  String _requestId() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex = _hex(bytes);
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+  }
+
+  Future<Map<String, dynamic>> _signedRequest(
+    String method,
+    String path,
+    Map<String, Object?> body,
+    KeyService keyService, {
+    String? bearer,
+  }) async {
+    final rawBody = body.isEmpty ? <int>[] : utf8.encode(jsonEncode(body));
+    final hash = await Sha256().hash(rawBody);
+    final requestTime =
+        (DateTime.now().millisecondsSinceEpoch ~/ 1000).toString();
+    final requestId = _requestId();
+    final signedPath = path.startsWith('/api/v1/') ? path : '/api/v1$path';
+    final signed = '$method\n$signedPath\n${_hex(hash.bytes)}\n'
+        '$requestTime\n$requestId';
+    final signature = await keyService.signWithDeviceKey(
+      utf8.encode(signed),
+    );
+    final headers = <String, String>{..._headers};
+    if (bearer != null) {
+      headers['Authorization'] = 'Bearer $bearer';
+    }
+    headers['X-Request-Time'] = requestTime;
+    headers['X-Request-Id'] = requestId;
+    headers['X-Signature'] = base64Encode(signature);
+
+    final request = http.Request(method, Uri.parse('${Env.baseUrl}$path'))
+      ..headers.addAll(headers);
+    if (body.isNotEmpty) {
+      request.body = jsonEncode(body);
+    }
+    late final http.Response response;
+    try {
+      final streamed = await _client.send(request).timeout(
+            const Duration(seconds: 15),
+          );
+      response = await http.Response.fromStream(streamed).timeout(
+        const Duration(seconds: 15),
+      );
+    } on SocketException {
+      throw ApiException.networkError;
+    } on TimeoutException {
+      throw ApiException.networkError;
+    } on http.ClientException {
+      throw ApiException.networkError;
+    } on HandshakeException {
+      throw ApiException.networkError;
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException.fromResponse(response.statusCode, response.body);
+    }
+    if (response.statusCode == 204 || response.body.isEmpty) {
+      return <String, dynamic>{};
+    }
+    final decoded = jsonDecode(response.body);
+    if (decoded is! Map<String, dynamic>) {
+      throw const ApiException(
+        statusCode: 500,
+        code: 'server_error',
+        message: 'Something went wrong. Please try again.',
+      );
+    }
+    return decoded;
+  }
+
   Future<dynamic> _authenticatedRequest(
     String method,
     String path, {
@@ -123,6 +210,138 @@ class HttpApiClient implements ApiClient {
         accessToken: access ?? '',
       );
     }
+  }
+
+  @override
+  Future<ClaimStartResult> startClaim(String phoneNumber) async {
+    final decoded = await _request(
+      'POST',
+      '/claims/start/',
+      body: {'phone_number': phoneNumber},
+    );
+    return ClaimStartResult(challengeId: decoded['challenge_id'] as String);
+  }
+
+  @override
+  Future<ClaimConfirmResult> confirmClaim({
+    required String challengeId,
+    required String code,
+  }) async {
+    final decoded = await _request(
+      'POST',
+      '/claims/confirm/',
+      body: {'challenge_id': challengeId, 'code': code},
+    );
+    return ClaimConfirmResult(
+      claimType: decoded['claim_type'] as String,
+      ecPhoneNumber: decoded['ec_phone_number'] as String?,
+    );
+  }
+
+  @override
+  Future<void> activateClaim({
+    required String challengeId,
+    required String username,
+    required String password,
+    String? claimType,
+    String? sharePublicKey,
+  }) async {
+    final deviceKey = await _keyService.devicePublicKeyDer();
+    final approvalKey = await _keyService.approvalPublicKeyDer();
+    final body = <String, Object?>{
+      'challenge_id': challengeId,
+      'username': username.trim().toLowerCase(),
+      'password': password,
+      'device_key_public': deviceKey,
+      'approval_key_public': approvalKey,
+    };
+    if (claimType == 'emergency_contact' && sharePublicKey != null) {
+      body['share_public_key'] = sharePublicKey;
+    }
+    await _signedRequest(
+      'POST',
+      '/claims/activate/',
+      body,
+      _keyService,
+    );
+  }
+
+  @override
+  Future<void> linkExistingClaim(String challengeId) async {
+    final access = await _storage.readAccess();
+    if (access == null) {
+      throw const ApiException(
+        statusCode: 401,
+        code: 'unauthorized',
+        message: 'Please sign in again.',
+      );
+    }
+    await _signedRequest(
+      'POST',
+      '/claims/link-existing/',
+      {'challenge_id': challengeId},
+      _keyService,
+      bearer: access,
+    );
+  }
+
+  @override
+  Future<M3LoginResult> loginM3({
+    required String username,
+    required String password,
+  }) async {
+    final decoded = await _signedRequest(
+      'POST',
+      '/auth/login/',
+      {'username': username.trim().toLowerCase(), 'password': password},
+      _keyService,
+    );
+    final result = M3LoginResult(
+      accessToken: decoded['access_token'] as String,
+      accountType: decoded['account_type'] as String,
+      accountExpiryDate: decoded['account_expiry_date'] as String?,
+    );
+    await _storage.save(access: result.accessToken, refresh: '');
+    return result;
+  }
+
+  @override
+  Future<EcStatusResult> ecStatus() async {
+    final access = await _storage.readAccess();
+    if (access == null) {
+      throw const ApiException(
+        statusCode: 401,
+        code: 'unauthorized',
+        message: 'Please sign in again.',
+      );
+    }
+    final decoded = await _signedRequest(
+      'GET',
+      '/account/ec-status/',
+      <String, Object?>{},
+      _keyService,
+      bearer: access,
+    );
+    return EcStatusResult(status: decoded['status'] as String);
+  }
+
+  @override
+  Future<void> ackEcStatus() async {
+    final access = await _storage.readAccess();
+    if (access == null) {
+      throw const ApiException(
+        statusCode: 401,
+        code: 'unauthorized',
+        message: 'Please sign in again.',
+      );
+    }
+    await _signedRequest(
+      'POST',
+      '/account/ec-status/ack/',
+      <String, Object?>{},
+      _keyService,
+      bearer: access,
+    );
   }
 
   @override
@@ -307,5 +526,5 @@ class HttpApiClient implements ApiClient {
   }
 
   @override
-  Future<bool> hasSession() async => await _storage.readRefresh() != null;
+  Future<bool> hasSession() async => await _storage.readAccess() != null;
 }

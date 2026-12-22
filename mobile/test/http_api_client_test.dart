@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:chdc_counselling/core/api/api_exception.dart';
 import 'package:chdc_counselling/core/api/http_api_client.dart';
+import 'package:chdc_counselling/core/secuirty/key_service.dart';
 import 'package:chdc_counselling/core/storage/token_storage.dart';
 
 Map<String, dynamic> userJson({String username = 'amina_b'}) => {
@@ -24,6 +25,29 @@ http.Response jsonResponse(Map<String, dynamic> body, {int status = 200}) =>
     http.Response(jsonEncode(body), status, headers: {
       'content-type': 'application/json',
     });
+
+class TestKeyService implements KeyService {
+  @override
+  Future<bool> isBiometricAvailable() async => true;
+
+  @override
+  Future<void> createDeviceKey() async {}
+
+  @override
+  Future<void> createApprovalKey() async {}
+
+  @override
+  Future<String> devicePublicKeyDer() async => 'device-public-key';
+
+  @override
+  Future<String> approvalPublicKeyDer() async => 'approval-public-key';
+
+  @override
+  Future<List<int>> signWithDeviceKey(List<int> bytes) async => [1, 2, 3];
+
+  @override
+  Future<List<int>> signWithApprovalKey(List<int> bytes) async => [4, 5, 6];
+}
 
 void main() {
   test('sends contract paths, snake_case bodies, and required headers',
@@ -251,6 +275,30 @@ void main() {
 
     await expectLater(
       api.requestOtp('+2348031234567'),
+      throwsA(isA<ApiException>().having(
+        (error) => error.code,
+        'code',
+        'network_error',
+      )),
+    );
+  });
+
+  test('maps signed activation transport failures to network_error', () async {
+    final api = HttpApiClient(
+      InMemoryTokenStorage(),
+      keyService: TestKeyService(),
+      client: MockClient(
+        (request) async => throw http.ClientException('connection failed'),
+      ),
+    );
+
+    await expectLater(
+      api.activateClaim(
+        challengeId: 'test-challenge',
+        username: 'test_student',
+        password: 'S3cure!pass',
+        claimType: 'registration',
+      ),
       throwsA(isA<ApiException>().having(
         (error) => error.code,
         'code',
