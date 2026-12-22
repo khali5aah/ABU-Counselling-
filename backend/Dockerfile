@@ -5,13 +5,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-COPY requirements.txt ./requirements.txt
-RUN pip install --no-cache-dir -r requirements.txt
+COPY requirements/base.txt ./requirements/base.txt
+COPY requirements/p1.txt ./requirements/p1.txt
+COPY requirements/p2.txt ./requirements/p2.txt
+RUN pip install --no-cache-dir -r requirements/base.txt
 
 COPY . .
 
-RUN DJANGO_SECRET_KEY=build DJANGO_DEBUG=true python manage.py collectstatic --noinput
-
 EXPOSE 8000
 
-CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py createcachetable && gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2 --threads 4 --access-logfile -"]
+CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2", "--threads", "4", "--log-level", "error", "--access-logfile", "/dev/null"]

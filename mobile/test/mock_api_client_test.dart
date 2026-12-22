@@ -13,14 +13,14 @@ void main() {
   });
 
   test('request OTP returns generic success and rate-limit trigger', () async {
-    final result = await api.requestOtp('+2348031234567');
+    final result = await api.requestOtp('+2348000000001');
     expect(result.requestId, '00000000-0000-4000-8000-000000000001');
     expect(result.expiresIn, 300);
     expect(result.resendAfter, 60);
     expect(result.message, contains('If this number is registered'));
 
     await expectLater(
-      api.requestOtp('+2348000000429'),
+      api.requestOtp('+2348000000008'),
       throwsA(
         isA<ApiException>()
             .having((error) => error.code, 'code', 'rate_limited')
@@ -29,10 +29,24 @@ void main() {
     );
   });
 
+  test('claim activation persists a mock session for the new account',
+      () async {
+    await api.activateClaim(
+      challengeId: 'challenge',
+      username: 'Amina_B',
+      password: 'S3cure!pass',
+      claimType: 'student',
+    );
+
+    expect(await storage.readAccess(), 'mock-access-token');
+    expect(await storage.readRefresh(), 'mock-refresh-token');
+    expect((await api.me()).username, 'amina_b');
+  });
+
   test('verification mock codes follow the contract scenarios', () async {
     expect(
       (await api.verifyOtp(
-        phoneNumber: '+2348031234567',
+        phoneNumber: '+2348000000001',
         requestId: 'request',
         code: '123456',
       ))
@@ -47,7 +61,7 @@ void main() {
     }.entries) {
       await expectLater(
         api.verifyOtp(
-          phoneNumber: '+2348031234567',
+          phoneNumber: '+2348000000001',
           requestId: 'request',
           code: scenario.key,
         ),
@@ -60,11 +74,10 @@ void main() {
     }
   });
 
-  test('generic test OTP cannot verify an unregistered phone number',
-      () async {
+  test('generic test OTP cannot verify an unregistered phone number', () async {
     await expectLater(
       api.verifyOtp(
-        phoneNumber: '+2348099999998',
+        phoneNumber: '+2348000000007',
         requestId: 'request',
         code: '123456',
       ),
@@ -102,7 +115,7 @@ void main() {
       )),
     );
     await api.verifyOtp(
-      phoneNumber: '+2348031234567',
+      phoneNumber: '+2348000000001',
       requestId: 'request',
       code: '123456',
     );
@@ -123,7 +136,7 @@ void main() {
   test('setup and login save tokens, me reads user, logout clears tokens',
       () async {
     await api.verifyOtp(
-      phoneNumber: '+2348031234567',
+      phoneNumber: '+2348000000001',
       requestId: 'request',
       code: '123456',
     );
@@ -135,7 +148,7 @@ void main() {
     expect(session.user.username, 'amina_b');
     expect(await storage.readAccess(), 'mock-access-token');
     expect(await storage.readRefresh(), 'mock-refresh-token');
-    expect((await api.me()).phoneNumber, '+2348031234567');
+    expect((await api.me()).phoneNumber, '+2348000000001');
     expect(await api.hasSession(), isTrue);
     await api.logout();
     expect(await storage.readAccess(), isNull);

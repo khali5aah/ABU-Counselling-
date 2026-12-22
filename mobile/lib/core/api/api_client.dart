@@ -1,9 +1,30 @@
 import '../models/auth_session.dart';
 import '../models/case_message.dart';
+import '../models/m3_claim_models.dart';
 import '../models/otp_results.dart';
 import '../models/user.dart';
 
 abstract class ApiClient {
+  Future<ClaimStartResult> startClaim(String phoneNumber);
+  Future<ClaimConfirmResult> confirmClaim({
+    required String challengeId,
+    required String code,
+  });
+  Future<void> activateClaim({
+    required String challengeId,
+    required String username,
+    required String password,
+    String? claimType,
+    String? sharePublicKey,
+  });
+  Future<void> linkExistingClaim(String challengeId);
+  Future<M3LoginResult> loginM3({
+    required String username,
+    required String password,
+  });
+  Future<EcStatusResult> ecStatus();
+  Future<void> ackEcStatus();
+
   Future<OtpRequestResult> requestOtp(String phoneNumber);
   Future<OtpVerifyResult> verifyOtp({
     required String phoneNumber,

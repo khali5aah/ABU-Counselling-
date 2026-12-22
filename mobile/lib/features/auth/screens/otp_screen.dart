@@ -60,8 +60,8 @@ class _OtpScreenState extends State<OtpScreen> {
 
   Future<void> _verifyOtp() async {
     final code = _codeController.text.trim();
-    if (code.isEmpty || code.length < 4) {
-      setState(() => _codeError = 'Please enter the verification code');
+    if (code.length != 6) {
+      setState(() => _codeError = 'Enter the six-digit verification code.');
       return;
     }
 
@@ -71,9 +71,8 @@ class _OtpScreenState extends State<OtpScreen> {
     });
 
     try {
-      final result = await context.read<ApiClient>().verifyOtp(
-            phoneNumber: _phone,
-            requestId: _requestId,
+      final result = await context.read<ApiClient>().confirmClaim(
+            challengeId: _requestId,
             code: code,
           );
       if (!mounted) return;
@@ -82,7 +81,12 @@ class _OtpScreenState extends State<OtpScreen> {
       Navigator.pushNamedAndRemoveUntil(
         context,
         Routes.setup,
-        arguments: SetupArgs(setupToken: result.setupToken),
+        arguments: SetupArgs(
+          challengeId: _requestId,
+          phoneNumber: _phone,
+          claimType: result.claimType,
+          ecPhoneNumber: result.ecPhoneNumber,
+        ),
         (route) => false,
       );
     } on ApiException catch (exception) {
@@ -97,11 +101,11 @@ class _OtpScreenState extends State<OtpScreen> {
     setState(() => _resending = true);
 
     try {
-      final result = await context.read<ApiClient>().requestOtp(_phone);
+      final result = await context.read<ApiClient>().startClaim(_phone);
       if (!mounted) return;
 
       setState(() {
-        _requestId = result.requestId;
+        _requestId = result.challengeId;
         _codeError = null;
       });
       _startResendCountdown(result.resendAfter);
@@ -133,13 +137,15 @@ class _OtpScreenState extends State<OtpScreen> {
               maxLength: 6, // Restricts visual character length to 6
               inputFormatters: [
                 FilteringTextInputFormatter.digitsOnly,
-                LengthLimitingTextInputFormatter(6), // Strictly limits input to 6 digits
+                LengthLimitingTextInputFormatter(
+                    6), // Strictly limits input to 6 digits
               ],
               decoration: InputDecoration(
                 labelText: 'Verification Code',
                 errorText: _codeError,
                 errorMaxLines: 3,
-                counterText: '', // Hides the built-in character count indicator for a cleaner look
+                counterText:
+                    '', // Hides the built-in character count indicator for a cleaner look
               ),
             ),
             const SizedBox(height: 20),
@@ -155,9 +161,8 @@ class _OtpScreenState extends State<OtpScreen> {
             ),
             if (!_isRegistrationCode)
               TextButton(
-                onPressed: (_resendCountdown > 0 || _resending)
-                    ? null
-                    : _resendCode,
+                onPressed:
+                    (_resendCountdown > 0 || _resending) ? null : _resendCode,
                 child: Text(
                   _resending
                       ? 'Sending...'

@@ -2,31 +2,82 @@ services:
   db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: crownbird
-      POSTGRES_USER: crownbird
-      POSTGRES_PASSWORD: crownbird
-    ports:
-      - "5433:5432"
-    restart: unless-stopped
+      POSTGRES_DB: ${POSTGRES_DB:-chdc}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env and set POSTGRES_PASSWORD}
+      COUNSELING_APP_DB_PASSWORD: ${COUNSELING_APP_DB_PASSWORD:?set COUNSELING_APP_DB_PASSWORD}
+      CLAIM_STEP_DB_PASSWORD: ${CLAIM_STEP_DB_PASSWORD:?set CLAIM_STEP_DB_PASSWORD}
+      OFFICER_APP_DB_PASSWORD: ${OFFICER_APP_DB_PASSWORD:?set OFFICER_APP_DB_PASSWORD}
+      MIGRATOR_DB_PASSWORD: ${MIGRATOR_DB_PASSWORD:?set MIGRATOR_DB_PASSWORD}
     volumes:
       - pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U crownbird -d crownbird"]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
       timeout: 5s
       retries: 10
 
-  api:
+  backend:
     build: ./backend
-    env_file: ./backend/.env
+    env_file: .env
     environment:
+      DJANGO_ENV: ${DJANGO_ENV:-development}
       DB_HOST: db
       DB_PORT: 5432
+      EMAIL_HOST: mailpit
+      EMAIL_PORT: 1025
+      EMAIL_USE_TLS: "false"
+      DEFAULT_FROM_EMAIL: platform@platform.test
+      ADMIN_ALERT_EMAIL: admin@platform.test
+    command:
+      - gunicorn
+      - config.wsgi:application
+      - --bind
+      - 0.0.0.0:8000
+      - --workers
+      - "2"
+      - --threads
+      - "4"
+      - --log-level
+      - error
+      - --access-logfile
+      - /dev/null
     depends_on:
       db:
         condition: service_healthy
     ports:
-      - "127.0.0.1:8001:8000"
+      - "127.0.0.1:8000:8000"
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/', timeout=3)"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  expiry:
+    build: ./backend
+    env_file: .env
+    environment:
+      DJANGO_ENV: ${DJANGO_ENV:-development}
+      DB_HOST: db
+      DB_PORT: 5432
+      EMAIL_HOST: mailpit
+      EMAIL_PORT: 1025
+      EMAIL_USE_TLS: "false"
+      DEFAULT_FROM_EMAIL: platform@platform.test
+      ADMIN_ALERT_EMAIL: admin@platform.test
+    command:
+      - sh
+      - -c
+      - "while true; do python manage.py expire_claims; sleep 3600; done"
+    depends_on:
+      db:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:

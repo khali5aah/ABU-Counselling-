@@ -47,14 +47,14 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
-      final session = await context.read<ApiClient>().login(
+      final session = await context.read<ApiClient>().loginM3(
             username: username.toLowerCase(),
             password: password,
           );
 
       if (!mounted) return;
 
-      context.read<AuthController>().setSession(session);
+      context.read<AuthController>().setAccountType(session.accountType);
       Navigator.pushNamedAndRemoveUntil(
         context,
         Routes.home,
@@ -63,7 +63,15 @@ class _LoginScreenState extends State<LoginScreen> {
     } on ApiException catch (exception) {
       if (!mounted) return;
       setState(() {
-        _error = exception.message;
+        if (exception.code == 'wrong_device') {
+          _error =
+              'This account is registered on another phone. Visit the office to move it.';
+        } else if (exception.code == 'stale_request') {
+          _error =
+              'Set your phone date and time to automatic, then try again.';
+        } else {
+          _error = exception.message;
+        }
       });
     } catch (e) {
       if (!mounted) return;
