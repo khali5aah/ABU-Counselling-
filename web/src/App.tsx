@@ -23,7 +23,10 @@ export default function App() {
           path="/"
           element={<Navigate to={isOfficerSignedIn() ? '/register' : '/login'} replace />}
         />
-        <Route path="/login" element={<LoginPage />} />
+        <Route
+          path="/login"
+          element={<LoginPage showMailpitLink={config.showMailpitLink} />}
+        />
         <Route path="/logout" element={<OfficerRoute><LogoutPage /></OfficerRoute>} />
         <Route path="/register" element={<OfficerRoute><RegisterPage /></OfficerRoute>} />
         <Route path="/registry" element={<OfficerRoute><RegistrySearchPage /></OfficerRoute>} />

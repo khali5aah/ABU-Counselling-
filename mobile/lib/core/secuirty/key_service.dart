@@ -12,8 +12,8 @@ abstract class KeyService {
 
 class PlatformKeyService implements KeyService {
   PlatformKeyService({MethodChannel? channel})
-      : _channel = channel ??
-            const MethodChannel('ng.chdc.counselling/identity_keys');
+      : _channel =
+            channel ?? const MethodChannel('ng.chdc.counselling/identity_keys');
 
   final MethodChannel _channel;
 
@@ -44,15 +44,11 @@ class PlatformKeyService implements KeyService {
 
   @override
   Future<List<int>> signWithDeviceKey(List<int> bytes) async {
-    final signature =
-        await _call('signWithDeviceKey', {'bytes': bytes}) as List<Object?>;
-    return signature.cast<int>();
+    return await _call('signWithDeviceKey', {'bytes': bytes}) as List<int>;
   }
 
   @override
   Future<List<int>> signWithApprovalKey(List<int> bytes) async {
-    final signature =
-        await _call('signWithApprovalKey', {'bytes': bytes}) as List<Object?>;
-    return signature.cast<int>();
+    return await _call('signWithApprovalKey', {'bytes': bytes}) as List<int>;
   }
 }

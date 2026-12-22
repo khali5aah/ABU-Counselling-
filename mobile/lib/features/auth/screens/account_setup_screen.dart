@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../../config/env.dart';
@@ -37,6 +38,7 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
   bool _loading = false;
   bool _confirmingLeave = false;
   bool _accountCreated = false;
+  String _currentStep = 'account setup';
 
   @override
   void dispose() {
@@ -84,11 +86,13 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
     try {
       final api = context.read<ApiClient>();
       if (isLinkingExisting) {
+        _currentStep = 'linking your verified registration';
         await api.linkExistingClaim(widget.args.challengeId);
       } else {
         if (!_accountCreated) {
           String? sharePublicKey;
           if (!Env.useMock) {
+            _currentStep = 'checking device security';
             final keyService = PlatformKeyService();
             if (!await keyService.isBiometricAvailable()) {
               if (!mounted) return;
@@ -98,12 +102,15 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
               });
               return;
             }
+            _currentStep = 'creating your device security keys';
             await keyService.createDeviceKey();
             await keyService.createApprovalKey();
             if (isContactClaim) {
+              _currentStep = 'preparing your encrypted contact key';
               sharePublicKey = await AgeKeyService().createAndStoreRecipient();
             }
           }
+          _currentStep = 'activating your verified registration';
           await api.activateClaim(
             challengeId: widget.args.challengeId,
             username: _usernameController.text.trim().toLowerCase(),
@@ -114,6 +121,9 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
           _accountCreated = true;
         }
 
+        if (!Env.useMock) {
+          _currentStep = 'signing in to your new account';
+        }
         final accountType = Env.useMock
             ? (isStudentClaim ? 'student' : 'emergency_contact')
             : (await api.loginM3(
@@ -122,6 +132,7 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
               ))
                 .accountType;
         if (isStudentClaim) {
+          _currentStep = 'protecting your phone details on this device';
           await ProtectedNumberStorage().saveStudentNumbers(
             ownNumber: widget.args.phoneNumber,
             contactNumber: widget.args.ecPhoneNumber,
@@ -144,8 +155,31 @@ class _AccountSetupScreenState extends State<AccountSetupScreen> {
       } else if (exception.code == 'weak_password') {
         setState(() => _passwordError = exception.message);
       } else {
-        setState(() => _error = exception.message);
+        setState(
+          () => _error = 'Could not complete $_currentStep. '
+              '${exception.message}',
+        );
       }
+    } on PlatformException catch (exception) {
+      if (!mounted) return;
+      final reason = switch (exception.code) {
+        'KEY_ERROR' => 'The device could not create or use its secure key.',
+        'BIOMETRIC_ERROR' => 'Device authentication was cancelled or failed.',
+        _ => 'A device security operation failed.',
+      };
+      setState(() => _error = 'Setup stopped while $_currentStep. $reason');
+    } on TypeError {
+      if (!mounted) return;
+      setState(
+        () => _error = 'Setup stopped while $_currentStep. '
+            'The device returned an invalid security response.',
+      );
+    } on Exception {
+      if (!mounted) return;
+      setState(
+        () => _error = 'Setup stopped while $_currentStep. '
+            'Check your connection and device security settings, then try again.',
+      );
     } finally {
       if (mounted) setState(() => _loading = false);
     }

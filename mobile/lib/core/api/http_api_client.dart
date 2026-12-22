@@ -109,8 +109,7 @@ class HttpApiClient implements ApiClient {
 
   String _requestId() {
     final random = Random.secure();
-    final bytes =
-        List<int>.generate(16, (_) => random.nextInt(256));
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
     bytes[6] = (bytes[6] & 0x0f) | 0x40;
     bytes[8] = (bytes[8] & 0x3f) | 0x80;
     final hex = _hex(bytes);
@@ -130,8 +129,7 @@ class HttpApiClient implements ApiClient {
     final requestTime =
         (DateTime.now().millisecondsSinceEpoch ~/ 1000).toString();
     final requestId = _requestId();
-    final signedPath =
-        path.startsWith('/api/v1/') ? path : '/api/v1$path';
+    final signedPath = path.startsWith('/api/v1/') ? path : '/api/v1$path';
     final signed = '$method\n$signedPath\n${_hex(hash.bytes)}\n'
         '$requestTime\n$requestId';
     final signature = await keyService.signWithDeviceKey(
@@ -150,12 +148,23 @@ class HttpApiClient implements ApiClient {
     if (body.isNotEmpty) {
       request.body = jsonEncode(body);
     }
-    final streamed = await _client.send(request).timeout(
-          const Duration(seconds: 15),
-        );
-    final response = await http.Response.fromStream(streamed).timeout(
-          const Duration(seconds: 15),
-        );
+    late final http.Response response;
+    try {
+      final streamed = await _client.send(request).timeout(
+            const Duration(seconds: 15),
+          );
+      response = await http.Response.fromStream(streamed).timeout(
+        const Duration(seconds: 15),
+      );
+    } on SocketException {
+      throw ApiException.networkError;
+    } on TimeoutException {
+      throw ApiException.networkError;
+    } on http.ClientException {
+      throw ApiException.networkError;
+    } on HandshakeException {
+      throw ApiException.networkError;
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiException.fromResponse(response.statusCode, response.body);
     }

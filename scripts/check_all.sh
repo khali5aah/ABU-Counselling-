@@ -37,4 +37,3 @@ if [ -f mobile/pubspec.yaml ] && command -v flutter >/dev/null 2>&1; then
 elif [ -f mobile/pubspec.yaml ]; then
     echo "Skipped Flutter tests because Flutter is unavailable."
 fi
-

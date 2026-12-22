@@ -113,10 +113,7 @@ class OfficerApiTests(TransactionTestCase):
             expires_at=timezone.now() - timedelta(seconds=1),
         )
 
-        response = self._register(
-            phone_number="+2348000000005",
-            student_id="TEST016",
-        )
+        response = self._register(phone_number="+2348000000005", student_id="TEST016")
 
         self.assertEqual(response.status_code, 201, response.content)
         claim = Claim.objects.using("claims").get(
@@ -147,6 +144,25 @@ class OfficerApiTests(TransactionTestCase):
         claims = list(
             Claim.objects.using("claims").order_by("type")
         )
+        self.assertEqual(
+            {claim.type for claim in claims},
+            {"registration", "emergency_contact"},
+        )
+        self.assertEqual(len({claim.pairing_value for claim in claims}), 1)
+
+    def test_registration_with_contact_creates_paired_officer_claim_inserts(self):
+        response = self._register(
+            phone_number="08012345678",
+            student_id="TEST003",
+            emergency_contact={
+                "name": "Test Contact",
+                "phone_number": "08087654321",
+                "explained_to_student": True,
+            },
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(ClaimInsert.objects.using("officer").count(), 2)
+        claims = list(ClaimInsert.objects.using("officer").order_by("type"))
         self.assertEqual(
             {claim.type for claim in claims},
             {"registration", "emergency_contact"},

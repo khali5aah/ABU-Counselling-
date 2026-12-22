@@ -7,7 +7,6 @@ from .views import (
     StartClaimView,
 )
 
-urlpatterns = []
 urlpatterns = [
     path("start/", StartClaimView.as_view(), name="claim-start"),
     path("confirm/", ConfirmClaimView.as_view(), name="claim-confirm"),
