@@ -1,0 +1,61 @@
+services:
+  backend:
+    environment:
+      DJANGO_ENV: staging
+      DJANGO_DEBUG: "false"
+      COOKIE_SECURE: "false"
+      SMS_BACKEND: mailbox
+      ALERT_BACKEND: smtp
+      SERVER_HOST: ${SERVER_HOST:?set the staging server IP or hostname}
+    ports: []
+
+  expiry:
+    environment:
+      DJANGO_ENV: staging
+      DJANGO_DEBUG: "false"
+      COOKIE_SECURE: "false"
+      SMS_BACKEND: mailbox
+      ALERT_BACKEND: smtp
+      SERVER_HOST: ${SERVER_HOST:?set the staging server IP or hostname}
+
+  proxy:
+    image: caddy:2-alpine
+    env_file:
+      - ./deploy/dev-only/mailpit.env
+    environment:
+      SERVER_HOST: ${SERVER_HOST:?set the staging server IP or hostname}
+    ports:
+      - "80:80"
+    volumes:
+      - ./deploy/Caddyfile.staging:/etc/caddy/Caddyfile:ro
+      - ./deploy/dev-only/Caddyfile.snippet:/etc/caddy/dev-only/Caddyfile.snippet:ro
+      - ./web/dist:/srv/web:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  proxy-https:
+    image: caddy:2-alpine
+    profiles:
+      - https
+    env_file:
+      - ./deploy/dev-only/mailpit.env
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile.https:/etc/caddy/Caddyfile:ro
+      - ./deploy/dev-only/Caddyfile.snippet:/etc/caddy/dev-only/Caddyfile.snippet:ro
+      - ./web/dist:/srv/web:ro
+      - caddydata:/data
+      - caddyconfig:/config
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  caddydata:
+  caddyconfig:

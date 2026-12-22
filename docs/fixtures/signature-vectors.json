@@ -1,0 +1,20 @@
+{
+  "private_key_pkcs8_der_base64": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgF9XkHfpHB5qnvxVzF1djD0rjyoT5GvglGt5twSxn00qhRANCAATA/dFD8Ps8GHf8HWPC3UpKtlK47+N8aHs4NoY1V0JK8ll65LZR92LN5aJQUIzKvHUPooamuegQ4t8R79xPICmb",
+  "request": {
+    "method": "POST",
+    "path": "/api/v1/auth/login/",
+    "body": "{\"username\":\"student01\",\"password\":\"test-password\"}",
+    "request_time": "1797700000",
+    "request_id": "f47ac10b-58cc-4372-a567-0e02b2c3d479"
+  },
+  "signed_string": "POST\n/api/v1/auth/login/\nb9d59c681a5246cb9a922b7ec8050ec149a0ebaeeaf51ff58563a2aaf8905554\n1797700000\nf47ac10b-58cc-4372-a567-0e02b2c3d479",
+  "ios": {
+    "raw_uncompressed_point_base64": "BMD90UPw+zwYd/wdY8LdSkq2Urjv43xoezg2hjVXQkryWXrktlH3Ys3lolBQjMq8dQ+ihqa56BDi3xHv3E8gKZs=",
+    "spki_der_base64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwP3RQ/D7PBh3/B1jwt1KSrZSuO/jfGh7ODaGNVdCSvJZeuS2UfdizeWiUFCMyrx1D6KGprnoEOLfEe/cTyApmw=="
+  },
+  "android": {
+    "spki_der_base64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEwP3RQ/D7PBh3/B1jwt1KSrZSuO/jfGh7ODaGNVdCSvJZeuS2UfdizeWiUFCMyrx1D6KGprnoEOLfEe/cTyApmw=="
+  },
+  "valid_signature_der_base64": "MEUCIQDeWOoTc12qO0f0sR7S6eTR/CrNKvbXTsr/mweXLbD4cAIgDp7EglwSh8XvJI7LAugpnju/tkti7kFMGjvR4TJAcew=",
+  "invalid_signature_der_base64": "MEUCIQCJDmTAvhWpNcJsH2+YDyn2TAjWR3/kCq5vyUGMu6lhIAIgM3U3CJHHbffOraUpO2s/L/GyQL4FDjBiJQSRx5hNziQ="
+}
