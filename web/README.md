@@ -16,6 +16,9 @@ Mock mode uses only in-memory data. To use the API, set `VITE_USE_MOCK=false`;
 Vite proxies relative `/api/` and `/officer/api/` requests to Django at
 `http://localhost:8000`.
 
+Set `VITE_SHOW_MAILPIT_LINK=true` only for staging builds to show a shortcut to
+the protected `/mails/` inbox. Leave it false for the main site.
+
 ## Routes
 
 - `/login` — officer sign-in.

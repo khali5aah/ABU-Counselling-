@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { ApiError } from '../api/http'
 import { loginOfficer } from '../api/officer'
 
-export function LoginPage() {
+export function LoginPage({ showMailpitLink = false }: { showMailpitLink?: boolean }) {
   const navigate = useNavigate()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -97,6 +97,11 @@ export function LoginPage() {
           >
             {pending ? 'Signing in…' : 'Sign in'}
           </button>
+          {showMailpitLink && (
+            <a className="button button-secondary" href="/mails/">
+              Open Mailpit inbox
+            </a>
+          )}
         </form>
       </section>
     </main>

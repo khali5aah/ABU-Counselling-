@@ -12,6 +12,27 @@ vi.mock('../api/officer', () => ({
 describe('LoginPage', () => {
   beforeEach(() => vi.mocked(loginOfficer).mockReset())
 
+  it('shows a direct Mailpit link only when enabled', () => {
+    const { rerender } = render(
+      <MemoryRouter initialEntries={['/login']}>
+        <LoginPage />
+      </MemoryRouter>,
+    )
+
+    expect(screen.queryByRole('link', { name: 'Open Mailpit inbox' })).toBeNull()
+
+    rerender(
+      <MemoryRouter initialEntries={['/login']}>
+        <LoginPage showMailpitLink />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('link', { name: 'Open Mailpit inbox' })).toHaveAttribute(
+      'href',
+      '/mails/',
+    )
+  })
+
   it('toggles password visibility without submitting and preserves officer login', async () => {
     const user = userEvent.setup()
     vi.mocked(loginOfficer).mockResolvedValue({
