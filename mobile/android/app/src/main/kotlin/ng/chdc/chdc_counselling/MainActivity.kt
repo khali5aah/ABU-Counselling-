@@ -62,7 +62,7 @@ class MainActivity: FlutterFragmentActivity() {
                     val signature = Signature.getInstance("SHA256withECDSA")
                     signature.initSign(privateKey(DEVICE_ALIAS))
                     signature.update(bytes)
-                    result.success(signature.sign().toList())
+                    result.success(signature.sign())
                 }
                 "signWithApprovalKey" -> signApproval(call, result)
                 else -> result.notImplemented()
@@ -151,7 +151,7 @@ class MainActivity: FlutterFragmentActivity() {
                         val cryptoSignature = auth.cryptoObject?.signature
                             ?: signature
                         cryptoSignature.update(bytes)
-                        result.success(cryptoSignature.sign().toList())
+                        result.success(cryptoSignature.sign())
                     } catch (_: Throwable) {
                         result.error("KEY_ERROR", "Key operation failed", null)
                     }

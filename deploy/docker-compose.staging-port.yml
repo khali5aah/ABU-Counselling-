@@ -1,0 +1,6 @@
+services:
+  backend:
+    ports: !override []
+  proxy:
+    ports: !override
+      - "8082:80"
