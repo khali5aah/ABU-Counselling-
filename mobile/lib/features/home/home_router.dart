@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../features/auth/auth_controller.dart';
 import '../../features/emergency_contact/emergency_contact_home.dart';
-import '../../features/student/student_home.dart';
+import '../../features/navigation/main_tab_screen.dart';
 
 class HomeRouter extends StatelessWidget {
   const HomeRouter({super.key});
@@ -14,6 +14,6 @@ class HomeRouter extends StatelessWidget {
     if (accountType == 'emergency_contact') {
       return const EmergencyContactHome();
     }
-    return const StudentHome();
+    return const MainTabScreen();
   }
 }

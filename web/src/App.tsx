@@ -25,7 +25,12 @@ export default function App() {
         />
         <Route
           path="/login"
-          element={<LoginPage showMailpitLink={config.showMailpitLink} />}
+          element={
+            <LoginPage
+              showMailpitLink={config.showMailpitLink}
+              mailpitUrl={config.mailpitUrl}
+            />
+          }
         />
         <Route path="/logout" element={<OfficerRoute><LogoutPage /></OfficerRoute>} />
         <Route path="/register" element={<OfficerRoute><RegisterPage /></OfficerRoute>} />

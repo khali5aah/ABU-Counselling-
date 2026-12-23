@@ -262,7 +262,6 @@ class CaseController extends ChangeNotifier {
     required String phoneNumber,
     required String category,
     required String description,
-    String? matricNumber,
     List<CommitteeRolePublicKey>? committeePublicKeys,
   }) async {
     final caseId = CaseCryptoService.generateCaseUuid();
@@ -273,7 +272,6 @@ class CaseController extends ChangeNotifier {
     // 2. Generate K_master and encrypt the student's phone number via AES-256-GCM (Section 4.1)
     final encryptedIdentity = await _identityCrypto.encryptIdentity(
       phoneNumber: phoneNumber,
-      matricNumber: matricNumber,
     );
     PrototypeCryptoSummary? summary;
     CaseCryptoBundle? cryptoBundle;

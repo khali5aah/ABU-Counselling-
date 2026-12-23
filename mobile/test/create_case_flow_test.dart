@@ -2,6 +2,7 @@ import 'package:chdc_counselling/config/routes.dart';
 import 'package:chdc_counselling/core/api/mock_api_client.dart';
 import 'package:chdc_counselling/core/secuirity/biometric_service.dart';
 import 'package:chdc_counselling/core/secuirity/local_auth_gate.dart';
+import 'package:chdc_counselling/core/storage/protected_number_storage.dart';
 import 'package:chdc_counselling/core/storage/token_storage.dart';
 import 'package:chdc_counselling/features/cases/case_controller.dart';
 import 'package:chdc_counselling/features/cases/cases_list_screen.dart';
@@ -75,6 +76,10 @@ void main() {
       chatStorage: chatStorage,
     );
     final biometricService = BiometricService(auth: _AllowAllAuthClient());
+    await ProtectedNumberStorage().saveStudentNumbers(
+      ownNumber: '08031234567',
+      contactNumber: null,
+    );
 
     await tester.pumpWidget(
       ChangeNotifierProvider<CaseController>.value(
@@ -113,10 +118,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('New Counselling Request'), findsOneWidget);
+    expect(find.text('Enrolled Phone Number'), findsNothing);
+    expect(find.text('Registration Matric Number (prototype)'), findsNothing);
 
     final fields = find.byType(TextFormField);
-    await tester.enterText(fields.at(0), '08031234567');
-    await tester.enterText(fields.at(1), 'U25CO0001');
+    expect(fields, findsOneWidget);
 
     await tester.tap(find.text('Academic Stress'));
     await tester.pumpAndSettle();
@@ -125,12 +131,10 @@ void main() {
 
     const rawDescription =
         'Call 08031234567 at Room 204B, feeling overwhelmed.';
-    await tester.enterText(fields.at(2), rawDescription);
+    await tester.enterText(fields.at(0), rawDescription);
     await tester.tap(find.text('Submit Request'));
     await tester.pump();
-    for (var i = 0;
-        i < 40 && find.text('Prototype Crypto Summary').evaluate().isEmpty;
-        i++) {
+    for (var i = 0; i < 80 && caseController.cases.isEmpty; i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
@@ -138,10 +142,7 @@ void main() {
     }
     await tester.pumpAndSettle();
 
-    // Prototype crypto summary dialog appears first.
-    expect(find.text('Prototype Crypto Summary'), findsOneWidget);
-    await tester.tap(find.text('Close'));
-    await tester.pumpAndSettle();
+    expect(find.text('Prototype Crypto Summary'), findsNothing);
 
     expect(caseController.cases, hasLength(1));
     final created = caseController.cases.first;
@@ -183,8 +184,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.send));
     await tester.pump();
     for (var i = 0;
-        i < 40 &&
-            find.text('Reach me at [EMAIL] please.').evaluate().isEmpty;
+        i < 40 && find.text('Reach me at [EMAIL] please.').evaluate().isEmpty;
         i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
@@ -201,11 +201,11 @@ void main() {
       () async {
     final caseStorage = InMemoryCaseStorage();
     final chatStorage = InMemoryChatStorage();
-    final first = CaseController(storage: caseStorage, chatStorage: chatStorage);
+    final first =
+        CaseController(storage: caseStorage, chatStorage: chatStorage);
 
     await first.createCase(
       phoneNumber: '08031234567',
-      matricNumber: 'U25CO0001',
       category: 'Career Advice',
       description: 'Need guidance on internship applications.',
     );
@@ -215,7 +215,8 @@ void main() {
       body: 'Hello counselor, call 08031234567.',
     );
 
-    final second = CaseController(storage: caseStorage, chatStorage: chatStorage);
+    final second =
+        CaseController(storage: caseStorage, chatStorage: chatStorage);
     await second.loadCases();
     await second.loadMessages(createdId);
 

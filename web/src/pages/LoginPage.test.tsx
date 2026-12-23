@@ -31,6 +31,17 @@ describe('LoginPage', () => {
       'href',
       '/mails/',
     )
+
+    rerender(
+      <MemoryRouter initialEntries={['/login']}>
+        <LoginPage showMailpitLink mailpitUrl="http://127.0.0.1:8025/mails/" />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByRole('link', { name: 'Open Mailpit inbox' })).toHaveAttribute(
+      'href',
+      'http://127.0.0.1:8025/mails/',
+    )
   })
 
   it('toggles password visibility without submitting and preserves officer login', async () => {
