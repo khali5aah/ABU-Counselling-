@@ -109,18 +109,24 @@ class MockApiClient implements ApiClient {
     required String password,
   }) async {
     await _delay();
-    if (username != 'student1' || password != 'Password123!') {
+    final normalizedUsername = username.trim().toLowerCase();
+    final accountType = switch (normalizedUsername) {
+      'student1' => 'student',
+      'emergency1' => 'emergency_contact',
+      _ => null,
+    };
+    if (accountType == null || password != 'Password123!') {
       throw const ApiException(
         statusCode: 401,
         code: 'invalid_credentials',
         message: 'Incorrect username or password.',
       );
     }
-    _mockUsername = 'student1';
+    _mockUsername = normalizedUsername;
     await _storage.save(access: _mockAccess, refresh: _mockRefresh);
-    return const M3LoginResult(
+    return M3LoginResult(
       accessToken: _mockAccess,
-      accountType: 'student',
+      accountType: accountType,
       accountExpiryDate: '2027-12-31',
     );
   }

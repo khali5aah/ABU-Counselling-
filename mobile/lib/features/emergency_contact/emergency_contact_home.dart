@@ -54,17 +54,9 @@ class EmergencyContactHome extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Text(
-                    'You are registered as an emergency contact. '
-                    'There is nothing for you to do right now.',
+                    'You are logged in as emergency contact.',
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 24),
-                  TextButton(
-                    onPressed: () => Navigator.pushNamed(context, Routes.phone),
-                    child: const Text('Link another student'),
-                  ),
-                  const SizedBox(height: 32),
-                  const Text('Future emergency-contact features belong here.'),
                 ],
               ),
             ),

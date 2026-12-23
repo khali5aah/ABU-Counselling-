@@ -16,8 +16,11 @@ Mock mode uses only in-memory data. To use the API, set `VITE_USE_MOCK=false`;
 Vite proxies relative `/api/` and `/officer/api/` requests to Django at
 `http://localhost:8000`.
 
-Set `VITE_SHOW_MAILPIT_LINK=true` only for staging builds to show a shortcut to
-the protected `/mails/` inbox. Leave it false for the main site.
+The sign-in page shows a Mailpit shortcut during local development, pointing to
+`http://127.0.0.1:8025/mails/` (start the Mailpit dev service to use it). For staging,
+set `VITE_SHOW_MAILPIT_LINK=true` to show a shortcut to the protected `/mails/`
+inbox. Leave it false for the main site. Set `VITE_MAILPIT_URL` to override the
+inbox link when needed.
 
 ## Routes
 

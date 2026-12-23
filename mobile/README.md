@@ -32,7 +32,12 @@ mock mode is explicitly enabled.
 | Too many OTP attempts | `999999` |
 | Incorrect OTP | Any other six-digit code |
 | Duplicate username | `taken_user` |
-| Successful login | `student1` / `Password123!` |
+| Student login | `student1` / `Password123!` |
+| Emergency contact login | `emergency1` / `Password123!` |
+
+After choosing an account type, mock login checks that the account's role
+matches the selected option. Student accounts open the Cases, Approvals, and
+Profile tabs; emergency contacts see a placeholder confirmation page.
 
 For local mock mode, `123456` only verifies the mock student
 `+2348031234567`. The development backend accepts `123456` only for web
