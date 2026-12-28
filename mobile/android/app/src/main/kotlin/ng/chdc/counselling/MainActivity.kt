@@ -17,6 +17,7 @@ import java.security.Signature
 import java.security.spec.ECGenParameterSpec
 import android.util.Base64
 import android.os.Bundle
+import android.content.pm.ApplicationInfo
 import android.view.WindowManager
 
 class MainActivity: FlutterFragmentActivity() {
@@ -28,10 +29,12 @@ class MainActivity: FlutterFragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.setFlags(
-            WindowManager.LayoutParams.FLAG_SECURE,
-            WindowManager.LayoutParams.FLAG_SECURE,
-        )
+        if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) == 0) {
+            window.setFlags(
+                WindowManager.LayoutParams.FLAG_SECURE,
+                WindowManager.LayoutParams.FLAG_SECURE,
+            )
+        }
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
