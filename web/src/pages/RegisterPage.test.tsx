@@ -32,7 +32,7 @@ describe('RegisterPage', () => {
     expect(contactName).toBeDisabled()
     expect(contactPhone).toBeDisabled()
 
-    await user.click(screen.getByLabelText('Explained to the student'))
+    await user.click(screen.getByLabelText('Accepted by the student'))
     await user.type(contactName, 'Test Contact')
     await user.type(contactPhone, '0808 765 4321')
     await user.type(screen.getByLabelText('Full name'), 'Test Student')

@@ -171,7 +171,7 @@ export function RegisterPage() {
                 checked={hasContact}
                 onChange={(event) => setHasContact(event.target.checked)}
               />
-              <span>Explained to the student</span>
+              <span>Accepted by the student</span>
             </label>
             <div className="registration-fields-grid registration-contact-fields">
               <div className="registration-field">
